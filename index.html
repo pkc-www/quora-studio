@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quora Studio · 中文滚动视频工作台</title>
+  <link rel="stylesheet" href="./assets/font.css">
+  <link rel="stylesheet" href="./style.css">
+  <script src="./vendor/jszip.min.js" defer></script>
+  <script src="./vendor/mp4-muxer.js" defer></script>
+  <script src="./renderer.js" defer></script>
+  <script src="./studio.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="./"><span class="brand-mark" aria-hidden="true">Q</span><span>Quora Studio<small>中文滚动视频</small></span></a>
+    <a href="./AGENT_GUIDE.md">Bot 接入说明 ↗</a>
+  </header>
+  <main>
+    <div class="intro">
+      <h1>中文滚动视频工作台</h1>
+      <p>粘贴中文文案，在浏览器内生成竖屏 MP4、封面和发布素材。</p>
+    </div>
+    <div class="workspace">
+      <section class="editor" aria-label="文案与导出设置">
+        <form id="studio-form">
+          <fieldset id="studio-fields">
+            <label for="title">标题</label>
+            <input id="title" required placeholder="给这段文字起一个标题">
+            <div class="label-row">
+              <label for="copy">中文文案</label>
+              <button class="text-button" id="sample" type="button">填入示例</button>
+            </div>
+            <textarea id="copy" rows="12" required placeholder="粘贴准备发布的中文文案，用空行分段。"></textarea>
+            <div class="copy-meta"><span id="count">0 / 5000 字</span><span id="estimate"></span></div>
+            <div class="options">
+              <div><label for="music">背景音乐</label><select id="music"><option value="builtin">内置轻音乐</option><option value="none">无音乐</option><option value="upload">使用自己的音乐</option></select></div>
+              <div><label for="duration">视频时长（秒）</label><input id="duration" type="number" min="15" max="180" step="1" placeholder="留空自动估算"></div>
+            </div>
+            <div id="upload-row" hidden>
+              <label for="music-file">上传音乐（最多 100 MB）</label>
+              <input id="music-file" type="file" accept="audio/*,.mp3,.wav,.m4a">
+            </div>
+            <details id="source">
+              <summary>来源与署名</summary>
+              <label for="kind">文案类型</label>
+              <select id="kind"><option>中文摘要编译</option><option>全文翻译</option><option>原创</option></select>
+              <div class="options">
+                <div><label for="url">原文链接</label><input id="url" type="url" placeholder="https://www.quora.com/…"></div>
+                <div><label for="author">原作者</label><input id="author" placeholder="作者名字"></div>
+              </div>
+            </details>
+            <div class="actions">
+              <button class="button primary" type="submit" id="generate">生成发布包 →</button>
+              <span id="draft-status">草稿保存在当前浏览器</span>
+            </div>
+          </fieldset>
+        </form>
+        <progress id="progress" max="100" hidden></progress>
+        <div id="status" role="status" aria-live="polite"></div>
+        <div class="downloads" id="downloads" hidden>
+          <a class="button primary" id="download-kit" download="publish-kit.zip">下载 ZIP 发布包</a>
+          <a class="button" id="download-video" download="final.mp4">MP4 视频</a>
+          <a class="button" id="download-cover" download="cover.png">封面</a>
+          <a class="button" id="download-copy" download="copy.txt">文案</a>
+          <a class="button" id="download-notes" download="publish.md">发布说明</a>
+        </div>
+      </section>
+      <aside aria-label="视频预览">
+        <div class="preview-heading"><span id="preview-label">排版预览</span><span>9∶16</span></div>
+        <div class="phone">
+          <div id="preview">
+            <h2 id="preview-title">视频标题</h2>
+            <div id="preview-copy">文案将以浅色文字从下向上滚动。</div>
+          </div>
+          <video id="player" controls playsinline preload="metadata" hidden></video>
+        </div>
+      </aside>
+    </div>
+  </main>
+</body>
+</html>
+

@@ -1,0 +1,130 @@
+#!/usr/bin/env node
+'use strict';
+
+const fs = require('node:fs/promises');
+const path = require('node:path');
+const { parseArgs } = require('node:util');
+
+const studioUrl = 'https://pkc-www.github.io/quora-studio/';
+const assets = {
+  video: 'final.mp4',
+  cover: 'cover.png',
+  copy: 'copy.txt',
+  notes: 'publish.md',
+  kit: 'quora-studio.zip',
+};
+
+async function downloadAsset(page, output, field, filename, timeout) {
+  const [download] = await Promise.all([
+    page.waitForEvent('download', { timeout }),
+    page.evaluate(({ field, filename }) => {
+      const link = document.createElement('a');
+      const objectUrl = URL.createObjectURL(window.__studioCliResult[field]);
+      link.href = objectUrl;
+      link.download = filename;
+      document.body.append(link);
+      link.click();
+      link.remove();
+    }, { field, filename }),
+  ]);
+
+  const target = path.join(output, filename);
+  await download.saveAs(target);
+  if ((await fs.stat(target)).size === 0) throw new Error(`文件为空：${filename}`);
+}
+
+async function main() {
+  const { values, positionals } = parseArgs({
+    allowPositionals: true,
+    options: {
+      help: { type: 'boolean', short: 'h' },
+      url: { type: 'string', default: studioUrl },
+      channel: { type: 'string' },
+      chrome: { type: 'string' },
+      timeout: { type: 'string', default: '600000' },
+    },
+  });
+  if (values.help || positionals.length < 1 || positionals.length > 2) {
+    console.log('node tools/generate.cjs INPUT.json [OUTPUT] [--url URL] [--channel chrome | --chrome PATH] [--timeout MS]');
+    if (!values.help) process.exitCode = 1;
+    return;
+  }
+  if (values.chrome && values.channel) throw new Error('--chrome 和 --channel 请选择其一');
+  const timeout = Number(values.timeout);
+  if (!Number.isSafeInteger(timeout) || timeout < 1 || timeout > 2147483647) {
+    throw new Error('--timeout 必须是 1 到 2147483647 之间的毫秒数');
+  }
+  const url = new URL(values.url);
+  if (!['http:', 'https:'].includes(url.protocol)) throw new Error('--url 必须使用 HTTP 或 HTTPS');
+
+  const [inputFile, outputDir = 'output'] = positionals;
+  const input = JSON.parse((await fs.readFile(inputFile, 'utf8')).replace(/^\uFEFF/, ''));
+  let chromium;
+  try {
+    ({ chromium } = require('playwright'));
+  } catch (error) {
+    if (error.code !== 'MODULE_NOT_FOUND') throw error;
+    throw new Error('缺少 Playwright，请运行 npm install --no-save --no-package-lock playwright');
+  }
+  const browser = await chromium.launch({
+    ...(values.channel && { channel: values.channel }),
+    ...(values.chrome && { executablePath: values.chrome }),
+    timeout,
+  });
+
+  try {
+    const page = await browser.newPage({ acceptDownloads: true });
+    const response = await page.goto(url.href, { waitUntil: 'load', timeout });
+    if (!response?.ok()) throw new Error(`工作台页面加载失败：HTTP ${response?.status() ?? '未知'}`);
+    await page.waitForFunction(() => typeof window.QuoraStudio?.generate === 'function', undefined, {
+      timeout: Math.min(timeout, 15000),
+    });
+    await page.exposeFunction('reportStudioProgress', (...progress) => {
+      console.error('生成进度', ...progress);
+    });
+
+    const seconds = await page.evaluate(async ({ input, timeout }) => {
+      let timer;
+      try {
+        const result = await Promise.race([
+          window.QuoraStudio.generate(input, {
+            onProgress: (...progress) => {
+              window.reportStudioProgress(...progress).catch(() => {});
+            },
+          }),
+          new Promise((_, reject) => {
+            timer = setTimeout(() => reject(new Error('视频生成超时')), timeout);
+          }),
+        ]);
+        for (const field of ['video', 'cover', 'copy', 'notes', 'kit']) {
+          if (!(result[field] instanceof Blob) || !result[field].size) {
+            throw new Error(`缺少生成结果：${field}`);
+          }
+        }
+        if (!Number.isFinite(result.seconds) || result.seconds <= 0) {
+          throw new Error('生成结果缺少有效的视频时长');
+        }
+        window.__studioCliResult = result;
+        return result.seconds;
+      } finally {
+        clearTimeout(timer);
+      }
+    }, { input, timeout });
+
+    const destination = path.resolve(outputDir);
+    await fs.mkdir(destination, { recursive: true });
+    const output = await fs.mkdtemp(path.join(destination, 'quora-'));
+    console.error(`输出目录 ${output}`);
+    for (const [field, filename] of Object.entries(assets)) {
+      await downloadAsset(page, output, field, filename, timeout);
+    }
+    console.log(JSON.stringify({ output, seconds, files: Object.values(assets) }, null, 2));
+  } finally {
+    await browser.close();
+  }
+}
+
+main().catch(error => {
+  console.error(error.message);
+  process.exitCode = 1;
+});
