@@ -79,17 +79,22 @@ async function main() {
     await page.waitForFunction(() => typeof window.QuoraStudio?.generate === 'function', undefined, {
       timeout: Math.min(timeout, 15000),
     });
-    await page.exposeFunction('reportStudioProgress', (...progress) => {
-      console.error('生成进度', ...progress);
+    await page.exposeFunction('reportStudioProgress', (percent) => {
+      console.error(`生成进度 ${percent}%`);
     });
 
     const seconds = await page.evaluate(async ({ input, timeout }) => {
       let timer;
       try {
+        let reported = -1;
         const result = await Promise.race([
           window.QuoraStudio.generate(input, {
-            onProgress: (...progress) => {
-              window.reportStudioProgress(...progress).catch(() => {});
+            onProgress: (percent) => {
+              const step = Math.min(100, Math.floor(percent / 10) * 10);
+              if (step > reported) {
+                reported = step;
+                window.reportStudioProgress(step).catch(() => {});
+              }
             },
           }),
           new Promise((_, reject) => {
