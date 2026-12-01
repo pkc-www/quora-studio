@@ -1,40 +1,39 @@
-# Quora Studio V2 (Pages)
+# Quora Studio V2 · Muse Bot Autopilot Factory (Pages)
 URL: https://pkc-www.github.io/quora-studio/
-Guide (HTML): https://pkc-www.github.io/quora-studio/guide.html
-Guide (Markdown): https://pkc-www.github.io/quora-studio/AGENT_GUIDE.md
+Full Autopilot Guide (HTML): https://pkc-www.github.io/quora-studio/guide.html
+Full Autopilot SOP (Markdown): https://pkc-www.github.io/quora-studio/AGENT_GUIDE.md
 V2 Thread Example JSON: https://pkc-www.github.io/quora-studio/examples/thread-input.json
 Classic Scroll Example JSON: https://pkc-www.github.io/quora-studio/examples/input.json
 
 ## Overview
-Quora Studio V2 is a pure-browser factory for:
-1. Primary Mode (V2): 3:4 Editorial Bilingual Magazine Cards + 9:16 Flip-Page MP4 Video (`window.QuoraStudio.generateThread(input)`).
+Quora Studio V2 is a zero-API-key browser factory designed for Muse Bot and autonomous social media agents operating a high-taste Xiaohongshu (小红书) bilingual magazine account:
+1. Primary Mode (V2): 3:4 (`1080x1440`) Editorial Bilingual Magazine Cards + 9:16 (`1080x1920`) Flip-Page MP4 Video (`window.QuoraStudio.generateThread(input)`).
 2. Classic Mode: 9:16 Vertical Scrolling Copy Video (`window.QuoraStudio.generate(input)`).
-All rendering (WebCodecs H.264/AAC with fastStart, Canvas 2D cards, JSZip bundling) runs locally in Chrome/Edge with zero API keys.
 
-## V2 Bilingual Magazine Growth & Monetization Playbook
-- Structure: 1 relatable high-tension question + 3-6 progressive answers.
-  - Card 1 (Cover): Magazine masthead + bold `question_zh` (with 1 `**highlight**`) + shadowed English prompt card + real `upvotes`/`comments` (NEVER fabricate stats; leave blank when unavailable).
-  - Card 2 (Hook Answer): Shortest, sharpest 2-sentence answer to capture 3s retention.
-  - Middle Cards: Contrasts, insider truths, or frameworks + 1-3 `vocab` items (`EXPRESSION NOTE` `{phrase, meaning}`) to maximize saves/bookmarks.
-  - Final Answer: Vivid personal story; long answers automatically split into Card A (EN + `EXPRESSION NOTE` + swipe cue) and Card B (ZH translation) without shrinking font size.
-  - Closing Card: `ending_question` (comment-bait) + `cta_badge` + `cta_text` (follow/save CTA).
-- Presets: `"quora-editorial"` (default crimson + warm archival paper), `"ivory-ink"`, `"noir-gold"`, `"reddit-flame"`.
-- Highlight syntax `**...**`:
-  - Light inner pages draw a lower-58% fluorescent highlighter stroke behind dark ink text.
-  - Dark covers/cards draw rounded champagne/amber capsules with high-contrast text.
-  - Rules: highlight 1-2 short English phrases (2-8 words) in `en` and 1-2 Chinese punchlines (8-22 CJK chars) in `zh`. Never wrap an entire paragraph, span across newlines, or fabricate facts.
-
-## Classic Scroll Mode Rules
-- 7 high-tension topics: 爽文反击, 行业内幕, 离奇经历, 神回复, 职场成长, 海外见闻, 冷知识.
-- 3-beat `**highlight**` formula: 2-4 spans per script, strictly 8-22 Chinese chars each (3s hook / twist / ending).
-- Recommended params: `kind: "爆款二创改写"` or `"神回复卡点"`, `theme: "night"`, `fontSize: "medium"`, `bgMode: "dynamic"`.
-
-## Audio Support
-- `music`: `"upload"` (MP3/WAV/M4A/AAC/OGG/FLAC or MP4/MOV video audio extraction), `"builtin"`, or `"none"`.
-- `musicStart`: >= 0 seconds (default 0); `musicVolume`: 0.1..1.0 (default 0.65).
+## End-to-End Muse Bot Autopilot Workflow
+1. **Xiaohongshu Account & Profile Wall**:
+   - Name formula: `[Quora/外网/全球] + [双语/高赞/深读] + [社/周刊/笔记]`.
+   - 4-line Bio: value hook + native English expressions + 4 core verticals + compliant shop/Pugongying notice (NEVER post WeChat IDs, QR codes, or external links).
+   - Lock `preset: "quora-editorial"` and `3:4` (`1080x1440`) across the first 30 posts to form a cohesive crimson editorial brand wall.
+2. **Quora Daily Digest Inbox Pipeline (Muse Bot Dedicated Email)**:
+   - Register/bind Quora using Muse Bot's assigned email, verify inbox, set language to English.
+   - Follow high-tension Topics (`Career Advice`, `Workplace`, `Job Interviews`, `Psychology of Everyday Life`, `Human Behavior`, `Personal Finance`, `Life Lessons`, `Cultural Differences`), Mute politics/controversy, and upvote 5-10 `1K+` answers.
+   - In `https://www.quora.com/settings/notifications`, enable **Quora Digest** and set frequency to **Daily**; whitelist `@quora.com`.
+   - Daily cron: read latest `@quora.com` Digest email -> open top 2-3 thread URLs -> verify full answers, author credentials, and real upvote/comment counts -> score on 5 criteria (hook, info gap, vocab save-value, comment debate, platform compliance; require >= 7/10).
+3. **V2 Bilingual Magazine Card & Highlight Rules (`generateThread`)**:
+   - Structure: 1 sharp question + 3-5 progressive verified answers (7-10 `3:4` cards total).
+   - Card 1 (Cover): 16-28 char Chinese question with 1 `**highlight**` + original English prompt card + real `upvotes`/`comments` (NEVER fabricate numbers; leave `""` if unknown).
+   - Card 2 (3s Hook): shortest, sharpest 2-3 sentence answer.
+   - Middle Cards: contrasts/frameworks + 1-3 `vocab` items (`{phrase, meaning}`) rendered as `EXPRESSION NOTE` to drive 35%+ save-to-like ratio.
+   - Final Answer: vivid story; long answers automatically split into Card A (EN + `EXPRESSION NOTE` + swipe cue) and Card B (ZH translation) with zero font shrinking.
+   - Closing Card: `ending_question` (comment-bait with 1 `**highlight**`) + `cta_badge` + `cta_text`.
+   - Highlight syntax `**...**`: 1-2 short English idioms (2-8 words) per `en`; 1-2 punchlines (strictly 8-22 Chinese chars) per `zh`; natural non-machine translation; NEVER wrap full paragraphs, span newlines, or add preachy morals.
+4. **Xiaohongshu Posting & Monetization Loop**:
+   - Post daily at `07:30-08:30`, `12:00-13:30`, or `20:30-22:30` with <=20-char title, 3-part SEO caption (hook + vocab list + debate question), hashtags `#Quora #日常英语 #英语学习 #外网讨论 #信息差 #地道英语表达 #个人成长 #双语阅读`, and a self-comment save reminder.
+   - Every 10 issues, archive `bilingual-deck-kit.zip` bundles into a paid bilingual digest PDF for Xiaohongshu Shop (0-follower monetization); unlock Pugongying brand sponsorships & buyer affiliate links at 1,000 followers.
 
 ## Browser JS API
-- `window.QuoraStudio.THREAD_GUIDE`: complete V2 Muse Bot prompt string.
-- `window.QuoraStudio.GUIDE`: classic scroll Muse Bot prompt string.
+- `window.QuoraStudio.MUSE_SOP` / `window.QuoraStudio.THREAD_GUIDE`: complete Muse Bot autopilot master prompt string.
+- `window.QuoraStudio.GUIDE`: classic 9:16 scroll video prompt string.
 - `window.QuoraStudio.generateThread(input, { onProgress })` -> `Promise<{ cards, cardLabels, cover, video, notes, kit, seconds }>`
 - `window.QuoraStudio.generate(input, { onProgress })` -> `Promise<{ video, cover, copy, notes, kit, seconds }>`

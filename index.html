@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Quora Studio · 双语杂志卡片 &amp; 滚动视频工作台</title>
-  <meta name="ai-instructions" content="Quora Studio V2 双语杂志 &amp; 滚动视频规范：1) 主推 window.QuoraStudio.generateThread(input) 导出 3:4 双语杂志套图与 9:16 翻页视频（1 个问题 + 3–6 条递进神回复：第2卡2句钩子、中间卡配 vocab 地道表达提收藏、尾卡抛互动提问；preset 推荐 quora-editorial；用 **...** 标出关键英文短语与 8–22 字中文金句）；2) 经典长文调用 generate(input)（bgMode: dynamic，theme: night，3段式 8–22 字 **金句高亮**）。完整指南见 ./guide.html、./AGENT_GUIDE.md、./llms.txt 与 ./examples/thread-input.json。">
+  <meta name="ai-instructions" content="Muse Bot 全自动托管入口：1) 小红书建号固定 quora-editorial 牛津红 3:4（1080x1440）封面墙，简介严禁微信号外链；2) 用专属邮箱绑定 Quora 开启 Daily Digest 每日收高赞问答；3) 调用 window.QuoraStudio.generateThread(input) 生成 3:4 双语杂志套图与 9:16 翻页视频（英文标 2–8 词、中文标 8–22 字 **荧光高亮** + vocab 地道表达卡）；4) 每日黄金时段发布 + 10期归档店铺资料包 + 千粉蒲公英变现。完整全托管手册见 ./guide.html 与 ./AGENT_GUIDE.md。">
   <link rel="alternate" type="text/markdown" href="./AGENT_GUIDE.md" title="AI Bot Guide">
   <link rel="alternate" type="text/plain" href="./llms.txt" title="LLMs Guide">
   <link rel="stylesheet" href="./assets/font.css">
@@ -29,23 +29,24 @@
       <p>在浏览器内生成 3:4 小红书/图文杂志套图、9:16 翻页视频与经典滚动长文，全程本地导出。</p>
     </div>
 
-    <section id="bot-guide" class="bot-guide" aria-label="AI / Muse Bot V2 写法速查">
+    <section id="bot-guide" class="bot-guide" aria-label="Muse Bot 全自动托管总控速查">
       <div class="bot-guide-head">
-        <strong>AI / Muse Bot V2 双语杂志规范速查（小红书 / 抖音主推）</strong>
+        <strong>Muse Bot 全自动托管总控速查（邮箱日报 → 制卡 → 小红书起号变现）</strong>
         <div class="bot-guide-links">
-          <a href="./guide.html">完整网页指南 ↗</a>
-          <a href="./AGENT_GUIDE.md">Markdown</a>
+          <a href="./guide.html">完整托管手册 ↗</a>
+          <a href="./AGENT_GUIDE.md">Markdown SOP</a>
           <a href="./llms.txt">llms.txt</a>
           <a href="./examples/thread-input.json">V2 示例 JSON</a>
         </div>
       </div>
       <ol class="bot-guide-list">
-        <li><strong>V2 涨粉结构（1 问题 + 3–6 条递进神回复）</strong>：封面主标题含 1 处 <code>**高亮**</code>；第 2 卡放最犀利的 2 句短回复钩子；中段用 <code>vocab</code> 地道表达笔记拉高收藏率；尾卡放共鸣故事与 <code>ending_question</code> 互动引导；严禁编造虚假点赞数。</li>
-        <li><strong><code>**荧光高亮**</code> 规则</strong>：英文 <code>en</code> 高亮 1–2 处核心地道短语，中文 <code>zh</code> 高亮 1–2 处 8–22 字反转金句；严禁整段全标或跨换行；长回复自动拆分为「EN+表达卡」与「ZH精译卡」。</li>
-        <li><strong>推荐参数</strong>：主推 <code>quora-editorial</code> 绯红杂志风（另备 <code>ivory-ink</code> / <code>noir-gold</code> / <code>reddit-flame</code>）；配乐支持上传 MP3/WAV/M4A/AAC/OGG/FLAC 或直接选 MP4/MOV 视频提取音轨，支持切入点与音量调节。</li>
+        <li><strong>小红书建号与品牌墙</strong>：命名 <code>Quora双语深读社</code> 类杂志名；前 30 篇锁定 <code>quora-editorial</code> + <code>3:4</code>（<code>1080×1440</code>）牛津红封面墙；简介写明价值与蒲公英合作，严禁留微信号/外链。</li>
+        <li><strong>专属邮箱收 Quora 日报</strong>：用 Muse Bot 自带邮箱注册 Quora，Follow 职场/心理/金钱/人生高张力话题并开启 <code>Quora Digest (Daily)</code>，每天定时从邮箱提取高赞问答回原帖核验真实数据。</li>
+        <li><strong>V2 制卡与 <code>**荧光高亮**</code></strong>：1 问题 + 3–5 条递进神回复（第 2 卡短钩子、中段 <code>vocab</code> 表达卡拉高收藏、长故事自动双卡拆分、尾卡互动提问）；英文标 1–2 处 2–8 词短语，中文标 1–2 处严格 8–22 字金句，严禁机翻腔与编造点赞数。</li>
+        <li><strong>定时发布与变现闭环</strong>：每日早/午/晚黄金窗发 1 篇套图（每周穿插 1–2 条 <code>9:16</code> 翻页 MP4）；每 10 期汇总上架小红书个人店虚拟资料包（0 粉变现），满 1,000 粉开通蒲公英接商单与买手带货。</li>
       </ol>
       <div class="bot-guide-actions">
-        <button type="button" class="button" id="copy-bot-prompt">一键复制给 Muse Bot 的提示词</button>
+        <button type="button" class="button" id="copy-bot-prompt">一键复制给 Muse Bot 的全托管提示词</button>
         <span id="copy-bot-status" role="status" aria-live="polite"></span>
       </div>
     </section>

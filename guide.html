@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Bot 接入指南 · Quora Studio V2</title>
-  <meta name="ai-instructions" content="Quora Studio V2 双语杂志 &amp; 滚动视频规范：1) 主推 generateThread(input) 导出 3:4 双语杂志套图与 9:16 翻页视频（1 个问题 + 3–6 条递进神回复：第2卡2句钩子、中间卡配 vocab 提收藏、尾卡抛互动提问；quora-editorial 主题；**...** 荧光划线）；2) 经典长文调用 generate(input)（bgMode: dynamic，theme: night，3段式 8–22 字 **金句高亮**）。">
-  <link rel="alternate" type="text/markdown" href="./AGENT_GUIDE.md" title="AI Bot Guide">
+  <title>Muse Bot 全自动托管总控手册 · Quora Studio V2</title>
+  <meta name="ai-instructions" content="Muse Bot 全自动托管 SOP：1) 小红书建号与牛津红杂志封面墙（quora-editorial + 3:4 1080x1440）；2) 用专属邮箱订阅 Quora Daily Digest（Daily 频率）每日抓高赞原帖；3) 调用 window.QuoraStudio.generateThread(input) 生成 3:4 双语杂志套图与 9:16 翻页视频（遵守英文 2–8 词与中文 8–22 字 **荧光高亮** + EXPRESSION NOTE 词汇卡）；4) 每日黄金时段发布 + 10期归档虚拟资料店 + 千粉蒲公英变现。完整纯文本见 ./AGENT_GUIDE.md。">
+  <link rel="alternate" type="text/markdown" href="./AGENT_GUIDE.md" title="Muse Bot Full SOP Markdown">
   <link rel="alternate" type="text/plain" href="./llms.txt" title="LLMs Guide">
   <link rel="stylesheet" href="./assets/font.css">
   <link rel="stylesheet" href="./style.css">
@@ -13,86 +13,74 @@
 </head>
 <body>
   <header class="site-header">
-    <a class="brand" href="./"><span class="brand-mark" aria-hidden="true">Q</span><span>Quora Studio<small>Bot 接入指南 V2</small></span></a>
+    <a class="brand" href="./"><span class="brand-mark" aria-hidden="true">Q</span><span>Quora Studio<small>Muse Bot 全托管手册 V2</small></span></a>
     <nav class="header-links" aria-label="导航">
       <a href="./">← 返回工作台</a>
-      <a class="subtle-link" href="./AGENT_GUIDE.md">Markdown</a>
+      <a class="subtle-link" href="./AGENT_GUIDE.md">完整 SOP (Markdown)</a>
       <a class="subtle-link" href="./llms.txt">llms.txt</a>
       <a class="subtle-link" href="./examples/thread-input.json">V2 示例 JSON</a>
     </nav>
   </header>
   <main>
     <div class="intro">
-      <h1>Quora Studio V2 · 双语杂志卡片 &amp; 滚动视频 Bot 接入指南</h1>
-      <p>本页可直接被浏览器与网页爬虫/Muse Bot 读取，无需本地磁盘权限。所有成片规范同时适用于在线 Pages 工作台与本地工作台。</p>
+      <h1>Muse Bot 全自动托管总控手册（邮箱日报 → 制卡 → 小红书起号变现）</h1>
+      <p>本页直接面向 Muse Bot 与网页自动化 Agent 公开，无需本地文件权限：涵盖小红书建号装修、专属邮箱定时收 Quora 日报、V2 双语杂志制卡与变现闭环。</p>
     </div>
 
-    <section class="guide-card" aria-label="一键复制 V2 提示词">
-      <h2>1. 一键复制给 Muse Bot 的 V2 双语杂志提示词（主推）</h2>
+    <section class="guide-card" aria-label="一键复制给 Muse Bot 的全自动托管总控指令">
+      <h2>1. 一键复制给 Muse Bot 的全自动托管总控指令（主推）</h2>
       <div class="bot-guide-actions" style="margin-bottom: 12px;">
-        <button type="button" class="button primary" id="copy-bot-prompt">一键复制给 Muse Bot 的 V2 提示词</button>
+        <button type="button" class="button primary" id="copy-bot-prompt">一键复制 Muse Bot 全自动托管总控提示词</button>
         <span id="copy-bot-status" role="status" aria-live="polite"></span>
       </div>
-      <pre id="thread-prompt-text">【Quora Studio V2 双语杂志卡片 &amp; 9:16 翻页视频规范（小红书/抖音主推 · Muse Bot 必读）】
+      <pre id="thread-prompt-text"></pre>
+    </section>
 
-1. 选题与涨粉变现结构（1 个痛点高共鸣问题 + 3–6 条递进神回复）：
-   - 卡片 1（封面）：杂志风中文提问标题（含 1 处 **荧光高亮**）+ 英文原题卡片 + 真实赞同/评论数（严禁编造虚假点赞数，无数据时留空）。
-   - 卡片 2（第 1 条回复·黄金钩子）：放全篇最简短犀利的 2 句回复，3 秒抓住注意力。
-   - 中间卡片（第 2–4 条回复）：认知反差、行业内幕或扎实方法论，用 vocab（1–3 个地道表达 short phrase + meaning）提升「收藏率」。
-   - 最后一条回复：放有画面感或情感共鸣的真实故事（较长回复会自动拆分为 EN+地道表达卡 与 ZH精译卡，绝不缩字或裁切）。
-   - 尾卡（互动转化）：用 ending_question 抛出评论区站队提问，搭配 cta_badge + cta_text 引导关注与收藏。
+    <section class="guide-card" aria-label="小红书建号与主页品牌墙规范">
+      <h2>2. 小红书账号冷启动与高品味主页搭建</h2>
+      <ul>
+        <li><strong>命名公式</strong>：<code>[Quora / 外网 / 全球] + [双语 / 高赞 / 深读 / 视野] + [社 / 周刊 / 笔记]</code>（如「Quora双语深读社」「全球高赞双语周刊」）。</li>
+        <li><strong>头像与主页墙</strong>：深绯红底（<code>#9E1F24</code>）配白衬线 <code>Q</code> 徽章；前 30 篇 100% 锁定 <code>quora-editorial</code> + <code>3:4</code>（<code>1080×1440</code>），形成整齐的杂志封面墙，最大化「访客 → 关注转化率」。</li>
+        <li><strong>四行简介模板（严禁放微信号/外链）</strong>：<code>✦ 每天 3 分钟，精读全球高赞问答与真实人生切片</code> / <code>✦ 地道母语英文 + 高频实用表达拆解（建议收藏慢读）</code> / <code>✦ 职场真话｜心理洞察｜金钱认知｜跨文化视野</code> / <code>✦ 精读合集见店铺｜商务合作请走蒲公英</code>。</li>
+        <li><strong>置顶三件套</strong>：① 账号导览与必看神贴索引；② 历史最高赞藏爆款代表作；③ 挂载小红书个人店铺虚拟资料包的合集帖。</li>
+      </ul>
+    </section>
 
-2. **荧光高亮**（荧光笔划线 / 胶囊效果）规则：
-   - 英文 en 中用 **...** 标出 1–2 个最核心的地道表达或金句短语（2–8 个英文词）。
-   - 中文 zh 中用 **...** 标出 1–2 处核心反转或金句（严格 8–22 个汉字）。
-   - 严禁整段用 **...** 包裹，严禁跨换行（**不能\n换行**），严禁编造原文不存在的数据或剧情。
-
-3. 推荐参数（调用 window.QuoraStudio.generateThread(input) 或填写网页表单）：
-   - preset: 默认 "quora-editorial"（可选 "ivory-ink" / "noir-gold" / "reddit-flame"）
-   - platform: "Quora" 或 "Reddit"，搭配 community 与 issue_tag
-   - exportVideo: true（同时导出 3:4 套图 PNG + 9:16 翻页 MP4 + publish.md + source.json ZIP 包）</pre>
+    <section class="guide-card" aria-label="专属邮箱订阅 Quora Daily Digest 与选品">
+      <h2>3. 用 Muse Bot 专属邮箱定时接收 Quora 日报与选品</h2>
+      <ol>
+        <li><strong>绑定与激活</strong>：用 Muse Bot 自带专属邮箱注册/登录 <code>https://www.quora.com/</code>，查收验证邮件激活，语言设为 <code>English</code>。</li>
+        <li><strong>驯化推荐算法</strong>：精准 Follow <code>Career Advice</code>、<code>Workplace</code>、<code>Job Interviews</code>、<code>Psychology of Everyday Life</code>、<code>Human Behavior</code>、<code>Personal Finance</code>、<code>Life Lessons</code>、<code>Cultural Differences</code>；主动 Mute 涉政、宗教与引战话题；对 5–10 条千赞高质量回答点 Upvote。</li>
+        <li><strong>开启每日定时日报</strong>：进入 <code>https://www.quora.com/settings/notifications</code>，开启 <strong>Quora Digest</strong> 并将频率设为 <strong>Daily（每日）</strong>，将 <code>@quora.com</code> 设为邮箱白名单。</li>
+        <li><strong>每日定时工作流</strong>：读取最新 <code>@quora.com</code> 日报邮件 → 点开 2–3 个高张力问题原帖 → 核实完整英文回答、作者头衔与真实赞同/评论数（严禁编造数据）→ 按「痛点钩子、信息差、词汇收藏价值、讨论欲、合规安全」5 维打分（≥ 7/10 立项）。</li>
+      </ol>
     </section>
 
     <section class="guide-card" aria-label="V2 双语杂志模板与自动拆分">
-      <h2>2. V2 四大杂志视觉主题与智能双卡拆分</h2>
+      <h2>4. V2 双语杂志套图（3:4）+ 翻页视频（9:16）制卡规范</h2>
       <ul>
-        <li><code>quora-editorial</code>（默认主推）：绯红渐变封面 + 暖白档案纸内页 + 荧光笔下划线高亮 + <code>EXPRESSION NOTE</code> 地道表达卡片。</li>
-        <li><code>ivory-ink</code>：米白暖纸封面与内页，明黄荧光笔高对比阅读感。</li>
-        <li><code>noir-gold</code>：深炭黑金深夜特刊风格，香槟金胶囊高亮。</li>
-        <li><code>reddit-flame</code>：Reddit 橙红渐变封面 + 细边框纯白内页卡片 + 蜜桃色荧光划线。</li>
+        <li><strong>黄金卡片编排</strong>：封面（16–28 字中文提问含 1 处 <code>**高亮**</code> + 英文原题卡 + 真实赞评数）→ 第 2 卡（最短 2–3 句神回复钩子）→ 中间卡（反差/内幕 + 1–3 条 <code>vocab</code> 生成 <code>EXPRESSION NOTE</code> 拉高收藏率）→ 末条长故事（超长自动无损拆分为「EN+表达卡」与「ZH精译卡」）→ 尾卡（<code>ending_question</code> 互动提问 + 关注引导）。</li>
+        <li><strong><code>**荧光高亮**</code> 铁律</strong>：英文 <code>en</code> 每条标 1–2 处 2–8 词地道短语；中文 <code>zh</code> 每条标 1–2 处严格 8–22 字反转金句；拒绝机翻腔，禁整段全标、禁跨换行、禁爹味说教。</li>
+        <li><strong>四大视觉主题</strong>：<code>quora-editorial</code>（默认牛津红主推）、<code>ivory-ink</code>、<code>noir-gold</code>、<code>reddit-flame</code>。</li>
       </ul>
-      <p>当单条回答的英文原文 + 中文精译 + <code>EXPRESSION NOTE</code> 超过单卡舒适阅读高度时，渲染器会自动拆分为连续两张卡片（先 <code>EN + 地道表达卡</code> 附带 <code>∨ 左滑看中文精译</code>，再接 <code>ZH 精译卡</code>），绝不强行缩字或裁切。</p>
-    </section>
-
-    <section class="guide-card" aria-label="7类高张力方向与经典长文规范">
-      <h2>3. 经典滚动长文（9:16）规范与 7 类高张力方向</h2>
-      <p>若切换到「经典滚动长文」模式（或调用 <code>window.QuoraStudio.generate(input)</code>），优先覆盖 <code>爽文反击</code>、<code>行业内幕</code>、<code>离奇经历</code>、<code>神回复</code>、<code>职场成长</code>、<code>海外见闻</code>、<code>冷知识</code>，并遵守 3 段式 <code>**8–22 字金句高亮**</code>（首段 3 秒钩子 / 中段反转 / 尾声金句）与 4 条禁忌（禁整段全标、禁 2–4 字碎片词、禁跨换行、禁说教总结）。</p>
-      <pre id="bot-prompt-text"></pre>
-    </section>
-
-    <section class="guide-card" aria-label="thread-input.json 与 CLI">
-      <h2>4. V2 完整 <code>thread-input.json</code> 示范与浏览器 / CLI 接口</h2>
-      <p>完整示例见 <a href="./examples/thread-input.json">./examples/thread-input.json</a>。<code>pages/tools/generate.cjs</code> 会自动识别输入 JSON 中是否包含 <code>answers</code> 数组并切换调用 <code>generateThread</code> 或 <code>generate</code>：</p>
+      <p>完整示例见 <a href="./examples/thread-input.json">./examples/thread-input.json</a> 与 <a href="./AGENT_GUIDE.md">./AGENT_GUIDE.md</a>。页面公开 <code>window.QuoraStudio.generateThread(input, { onProgress })</code>、<code>window.QuoraStudio.MUSE_SOP</code>、<code>THREAD_GUIDE</code>；CLI 亦支持：</p>
       <pre>node tools/generate.cjs examples/thread-input.json output --channel chrome
 node tools/generate.cjs examples/thread-input.json output --music path/to/bgm.mp4 --channel chrome</pre>
-      <p>页面公开 <code>window.QuoraStudio.generateThread(input, { onProgress })</code> 与 <code>window.QuoraStudio.THREAD_GUIDE</code>（返回 <code>{ cards, cardLabels, cover, video, notes, kit, seconds }</code>），并保留 <code>generate(input, { onProgress })</code> 与 <code>GUIDE</code>。</p>
     </section>
 
-    <section class="guide-card" aria-label="本地 POST 接口示范">
-      <h2>5. 本地工作台（<code>http://127.0.0.1:8765</code>）V2 HTTP POST 完整流程</h2>
-      <p>所有写请求须携带请求头 <code>X-Local-Token</code>（从 <code>GET /session.js</code> 获取）。</p>
-      <pre>1) POST /api/deck-demo          # 直接创建/载入双语杂志演示草稿
-   或 POST /api/simple          # 提交含 deck 对象（preset/platform/question_zh/answers/ending_question）的草稿
+    <section class="guide-card" aria-label="小红书发布与变现闭环">
+      <h2>5. 小红书定时发布 SOP 与变现闭环</h2>
+      <ul>
+        <li><strong>日更节奏</strong>：每天黄金时间窗（<code>07:30–08:30</code> / <code>12:00–13:30</code> / <code>20:30–22:30</code>）发 1 篇 <code>3:4</code> 套图，每周穿插 1–2 条 <code>9:16</code> 翻页 MP4 视频吃视频流量扶持。</li>
+        <li><strong>SEO 正文与标签</strong>：标题 ≤ 20 字；正文含「2 句痛点引入 + 本期地道表达清单（承接站内搜索长尾流量）+ 评论区二选一提问」；固定带 <code>#Quora #日常英语 #英语学习 #外网讨论 #信息差 #地道英语表达 #个人成长 #双语阅读</code>；发完自评首条引导收藏。</li>
+        <li><strong>分阶变现</strong>：① 0 粉起每满 10 期汇总导出包生成《Quora 高赞双语精读合集 PDF》上架小红书个人店自动发货；② 满 1,000 粉开通蒲公英接英语/AI工具高溢价商单并开启买手带货。</li>
+      </ul>
+    </section>
 
-2) （可选）POST /api/jobs/&lt;id&gt;/deck-ai   # 用已配置大模型把长文自动提炼为双语杂志 deck
-
-3) POST /api/jobs/&lt;id&gt;/deck-cards        # 导出 3:4 双语杂志套图（返回 202，结果写入 job.deck_export）
-   {"expected_revision": 1}
-
-4) POST /api/jobs/&lt;id&gt;/deck-video        # 导出 9:16 翻页视频 MP4（返回 202，结果写入 job.exports）
-   {"expected_revision": 1, "resolution": "1080"}
-
-5) 经典长文接口仍完整保留：POST /api/jobs/&lt;id&gt;/music、/render、/cards</pre>
+    <section class="guide-card" aria-label="经典长文与本地接口补充">
+      <h2>6. 附：经典滚动长文（9:16）规范与本地 HTTP POST 接口</h2>
+      <p>切换到「经典滚动长文」模式（<code>window.QuoraStudio.generate(input)</code>）时遵守下方规范；本地工作台（<code>http://127.0.0.1:8765</code>，带 <code>X-Local-Token</code>）同样支持 <code>POST /api/simple</code>、<code>/api/jobs/&lt;id&gt;/deck-cards</code>、<code>/api/jobs/&lt;id&gt;/deck-video</code>。</p>
+      <pre id="bot-prompt-text"></pre>
       <p><a class="button primary" href="./">← 返回工作台开始制作</a></p>
     </section>
   </main>
