@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Muse Bot 全自动托管总控手册 · Quora Studio V2</title>
-  <meta name="ai-instructions" content="Muse Bot 全自动托管 SOP：1) 小红书建号与牛津红杂志封面墙（quora-editorial + 3:4 1080x1440）；2) 用专属邮箱订阅 Quora Daily Digest（Daily 频率）每日抓高赞原帖；3) 调用 window.QuoraStudio.generateThread(input) 生成 3:4 双语杂志套图与 9:16 翻页视频（遵守英文 2–8 词与中文 8–22 字 **荧光高亮** + EXPRESSION NOTE 词汇卡）；4) 每日黄金时段发布 + 10期归档虚拟资料店 + 千粉蒲公英变现。完整纯文本见 ./AGENT_GUIDE.md。">
+  <meta name="ai-instructions" content="Muse Bot 全自动托管 SOP (V2.1)：1) 小红书建号与牛津红杂志封面墙（quora-editorial + 3:4 1080x1440）；2) 用专属邮箱订阅 Quora Daily Digest（Daily 频率）每日抓高赞原帖；3) 提取回答高质量原图（filter naturalWidth>=240 && !main-thumb-t-）传入 cover_image / answers[i].image（+ image_caption），引擎自动按宽高比柔光衬底/铺满/1-2-3卡智能分页；4) 调用 window.QuoraStudio.generateThread(input) 导出 3:4 套图与 9:16 翻页视频；5) 每日黄金时段发布 + 10期归档虚拟资料店 + 千粉蒲公英变现。完整纯文本见 ./AGENT_GUIDE.md。">
   <link rel="alternate" type="text/markdown" href="./AGENT_GUIDE.md" title="Muse Bot Full SOP Markdown">
   <link rel="alternate" type="text/plain" href="./llms.txt" title="LLMs Guide">
   <link rel="stylesheet" href="./assets/font.css">
@@ -59,7 +59,8 @@
     <section class="guide-card" aria-label="V2 双语杂志模板与自动拆分">
       <h2>4. V2 双语杂志套图（3:4）+ 翻页视频（9:16）制卡规范</h2>
       <ul>
-        <li><strong>黄金卡片编排</strong>：封面（16–28 字中文提问含 1 处 <code>**高亮**</code> + 英文原题卡 + 真实赞评数）→ 第 2 卡（最短 2–3 句神回复钩子）→ 中间卡（反差/内幕 + 1–3 条 <code>vocab</code> 生成 <code>EXPRESSION NOTE</code> 拉高收藏率）→ 末条长故事（超长自动无损拆分为「EN+表达卡」与「ZH精译卡」）→ 尾卡（<code>ending_question</code> 互动提问 + 关注引导）。</li>
+        <li><strong>黄金卡片编排</strong>：封面（16–28 字中文提问含 1 处 <code>**高亮**</code> + 英文原题卡 + 可选 <code>cover_image</code> 实拍图 + 真实赞评数）→ 第 2 卡（最短 2–3 句神回复钩子）→ 中间卡（反差/内幕 + 可选原帖配图 <code>image</code>/<code>image_caption</code> + 1–3 条 <code>vocab</code> 生成 <code>EXPRESSION NOTE</code>）→ 末条长故事（超长自动无损拆分为「原帖配图特写卡 / EN+表达卡 / ZH精译卡」）→ 尾卡（<code>ending_question</code> 互动提问 + 关注引导）。</li>
+        <li><strong>原帖配图提取与自适应（V2.1）</strong>：提取 Quora 回答正文内 <code>naturalWidth &gt;= 240 &amp;&amp; naturalHeight &gt;= 160 &amp;&amp; !src.includes('main-thumb-t-')</code> 的清晰配图（优先 `main-qimg-` URL；遇跨域防盗链时可在原帖用 Canvas 转为 `data:image/jpeg;base64,...`）。引擎自动识别横图（圆角铺满）、方图/竖图（同色系柔光模糊衬底完整居中）、超长截图（首屏精裁+独立特写卡），Bot 无需手工裁切。</li>
         <li><strong><code>**荧光高亮**</code> 铁律</strong>：英文 <code>en</code> 每条标 1–2 处 2–8 词地道短语；中文 <code>zh</code> 每条标 1–2 处严格 8–22 字反转金句；拒绝机翻腔，禁整段全标、禁跨换行、禁爹味说教。</li>
         <li><strong>四大视觉主题</strong>：<code>quora-editorial</code>（默认牛津红主推）、<code>ivory-ink</code>、<code>noir-gold</code>、<code>reddit-flame</code>。</li>
       </ul>

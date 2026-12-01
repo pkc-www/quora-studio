@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Quora Studio · 双语杂志卡片 &amp; 滚动视频工作台</title>
-  <meta name="ai-instructions" content="Muse Bot 全自动托管入口：1) 小红书建号固定 quora-editorial 牛津红 3:4（1080x1440）封面墙，简介严禁微信号外链；2) 用专属邮箱绑定 Quora 开启 Daily Digest 每日收高赞问答；3) 调用 window.QuoraStudio.generateThread(input) 生成 3:4 双语杂志套图与 9:16 翻页视频（英文标 2–8 词、中文标 8–22 字 **荧光高亮** + vocab 地道表达卡）；4) 每日黄金时段发布 + 10期归档店铺资料包 + 千粉蒲公英变现。完整全托管手册见 ./guide.html 与 ./AGENT_GUIDE.md。">
+  <meta name="ai-instructions" content="Muse Bot 全自动托管入口 (V2.1)：1) 小红书建号固定 quora-editorial 牛津红 3:4（1080x1440）封面墙；2) 用专属邮箱绑定 Quora 开启 Daily Digest 每日收高赞问答；3) 提取高质量原帖配图（naturalWidth>=240 且非 main-thumb-t- 头像，支持 https URL、Base64 Data URL 或上传）传入 cover_image / answers[i].image；4) 调用 window.QuoraStudio.generateThread(input) 自动完成 4 档画幅自适应排版、1/2/3 卡智能分页与 9:16 翻页视频导出。完整手册见 ./guide.html 与 ./AGENT_GUIDE.md。">
   <link rel="alternate" type="text/markdown" href="./AGENT_GUIDE.md" title="AI Bot Guide">
   <link rel="alternate" type="text/plain" href="./llms.txt" title="LLMs Guide">
   <link rel="stylesheet" href="./assets/font.css">
@@ -42,7 +42,7 @@
       <ol class="bot-guide-list">
         <li><strong>小红书建号与品牌墙</strong>：命名 <code>Quora双语深读社</code> 类杂志名；前 30 篇锁定 <code>quora-editorial</code> + <code>3:4</code>（<code>1080×1440</code>）牛津红封面墙；简介写明价值与蒲公英合作，严禁留微信号/外链。</li>
         <li><strong>专属邮箱收 Quora 日报</strong>：用 Muse Bot 自带邮箱注册 Quora，Follow 职场/心理/金钱/人生高张力话题并开启 <code>Quora Digest (Daily)</code>，每天定时从邮箱提取高赞问答回原帖核验真实数据。</li>
-        <li><strong>V2 制卡与 <code>**荧光高亮**</code></strong>：1 问题 + 3–5 条递进神回复（第 2 卡短钩子、中段 <code>vocab</code> 表达卡拉高收藏、长故事自动双卡拆分、尾卡互动提问）；英文标 1–2 处 2–8 词短语，中文标 1–2 处严格 8–22 字金句，严禁机翻腔与编造点赞数。</li>
+        <li><strong>V2.1 自适应原帖插卡 &amp; <code>**荧光高亮**</code></strong>：支持 <code>cover_image</code> 与每条 <code>answers[i].image</code> + <code>image_caption</code>（筛选 <code>main-qimg-</code> 且 ≥240×160、禁抓头像图标；支持 URL、Base64 或本地上传）。引擎自动横图铺满、方/竖图柔光衬底完整居中、超长图拆特写卡；英文标 2–8 词、中文标 8–22 字金句高亮。</li>
         <li><strong>定时发布与变现闭环</strong>：每日早/午/晚黄金窗发 1 篇套图（每周穿插 1–2 条 <code>9:16</code> 翻页 MP4）；每 10 期汇总上架小红书个人店虚拟资料包（0 粉变现），满 1,000 粉开通蒲公英接商单与买手带货。</li>
       </ol>
       <div class="bot-guide-actions">
@@ -98,6 +98,13 @@
               </div>
               <label for="deck-url">原文链接（可选）</label>
               <input id="deck-url" type="url" placeholder="https://www.quora.com/…">
+              <label for="deck-cover-image">封面配图（可选：原帖实拍/对比图链接或上传，留空为经典纯字杂志封面）</label>
+              <div class="deck-img-row">
+                <input id="deck-cover-image" placeholder="https://qph.cf2.quoracdn.net/... 或 data:image/...">
+                <label class="button compact-btn">上传封面图<input id="deck-cover-image-file" type="file" accept="image/*" hidden></label>
+                <button type="button" class="text-button" id="deck-clear-cover-image">清除</button>
+              </div>
+              <input id="deck-cover-image-caption" maxlength="90" placeholder="封面图注（可选，最多 90 字）" style="margin-top:6px;">
 
               <div class="label-row deck-answers-head">
                 <strong>高赞双语回答列表（1–10 条，超长回答自动双卡拆分）</strong>

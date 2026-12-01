@@ -115,6 +115,38 @@ Muse Bot 拥有独立分配的专属邮箱，应将 **Quora Daily Digest（Quora
   3. 严禁跨换行（`**不能\n换行**`）、嵌套星号或漏写闭合 `**`；
   4. 严禁篡改原作者核心事实，严禁结尾出现“这提醒我们/我们要学会”式说教。
 
+### 四（附）、原帖配图自动筛选、提取与自适应插卡 SOP（V2.1）
+
+1. **什么时候加图 + 5 不抓铁律**：
+   - **优先加图**：回答中包含真实照片、前后对比图、数据图表、关键聊天/邮件/账单实拍，且图片能瞬间解释原文看点时，填入 `answers[i].image` 并附 `10–28` 字 `image_caption`；若全帖有 1 张最强视觉悬念实拍图，同步填入顶层 `cover_image`（配 `cover_image_caption`）抬高双列封面点击率。
+   - **5 不抓铁律**：严禁抓取① 答主圆形小头像（URL 含 `main-thumb-t-` 或尺寸 `< 240×160`）、② UI 点赞/分享小图标、③ 模糊缩略图、④ 与回答无关的装饰网图、⑤ 带微信号/二维码或第三方水印的图。
+2. **在 Quora 原帖自动提取高清配图的标准 JS 代码**：
+   在打开的 Quora 回答页运行下方片段筛选正文图片 URL；如遇防盗链或跨域受限，直接用同一段里的 Canvas 转为 `data:image/jpeg;base64,...` 填入 `image`（100% 免跨域）：
+   ```javascript
+   // 1) 从指定回答容器 answerRoot 提取高清配图 URL（排除 main-thumb-t- 头像）
+   const candidateImgs = [...answerRoot.querySelectorAll('img')].filter(img => {
+     const src = img.currentSrc || img.src || '';
+     return src && !src.includes('main-thumb-t-') && img.naturalWidth >= 240 && img.naturalHeight >= 160;
+   });
+   const bestImg = candidateImgs[0]; // 提取 src: bestImg.currentSrc || bestImg.src
+
+   // 2) 若外部 URL 受防盗链限制，直接在原帖页面将其转成 Base64 Data URL 兜底：
+   function toCompactDataUrl(imgEl, maxEdge = 1500) {
+     const w = imgEl.naturalWidth, h = imgEl.naturalHeight;
+     const scale = Math.min(1, maxEdge / Math.max(w, h));
+     const c = document.createElement('canvas');
+     c.width = Math.round(w * scale); c.height = Math.round(h * scale);
+     c.getContext('2d').drawImage(imgEl, 0, 0, c.width, c.height);
+     return c.toDataURL('image/jpeg', 0.88);
+   }
+   ```
+3. **4 档画幅自适应规则与 1/2/3 卡智能分页（Bot 无需自己裁剪）**：
+   - **标准横图（`1.26 ≤ 宽高比 ≤ 2.4`）**：自动圆角铺满展示（若高度过紧则切换柔光衬底防裁切）；
+   - **超宽横幅（`宽高比 > 2.4`）**：保留完整左右宽度，上下配柔和同色背景；
+   - **方图与竖图（`0.42 ≤ 宽高比 < 1.26`）**：生成与原图同色系的高斯模糊柔光衬底，前景完整居中零裁切；
+   - **超长手机截图（`宽高比 < 0.42`）**：自动保留清晰首屏视野并配柔光衬底；
+   - **智能分页**：短回答配图自动「图文+中英+词汇 1 卡合排」；中长回答自动「图+英文+词汇」+「中文精译」2 卡排版；长故事+大图自动拆为「原帖配图特写卡」+「英文卡」+「中文卡」3 卡展示，保证字体始终饱满好读。
+
 ### 3. 在工作台生成套图与视频的操作步骤（纯网页免 Key）
 
 Muse Bot 打开 `https://pkc-www.github.io/quora-studio/` 后，可任选以下方式导出：
@@ -133,11 +165,15 @@ const result = await window.QuoraStudio.generateThread({
   upvotes: "24.6K",
   comments: "860",
   url: "https://www.quora.com/...",
+  cover_image: "https://qph.cf2.quoracdn.net/main-qimg-example.jpg",
+  cover_image_caption: "可选：原帖实拍对比图（留空则为经典纯字杂志封面）",
   answers: [
     {
       author: "Rohan Kamath",
       meta: "资深工程师 · 19.7K 赞同",
       upvotes: "19.7K",
+      image: "https://qph.cf2.quoracdn.net/main-qimg-chart.png",
+      image_caption: "可选：原帖实拍图或数据截图说明",
       en: "Nobody is going to **speak up for you** if you stay silent while drowning.",
       zh: "如果你在快撑不住时还选择沉默，**没有任何人会替你开口**。",
       vocab: [{ phrase: "speak up for oneself", meaning: "为自己发声、主动争取" }]

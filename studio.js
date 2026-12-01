@@ -101,6 +101,61 @@
     return address.href;
   }
 
+  const MAX_DATA_IMAGE_CHARS = 6000000;
+  function normalizeImageRef(rawVal, label = "配图") {
+    if (rawVal == null || rawVal === "") return "";
+    if (typeof rawVal !== "string") throw new Error(`${label}格式不正确。`);
+    const trimmed = rawVal.trim();
+    if (!trimmed) return "";
+    if (/^data:image\//i.test(trimmed)) {
+      if (!/^data:image\/(?:png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=\s]+$/i.test(trimmed)) {
+        throw new Error(`${label}仅支持 PNG/JPEG/WEBP/GIF 的 Base64 Data URL。`);
+      }
+      const clean = trimmed.replace(/\s+/g, "");
+      if (clean.length > MAX_DATA_IMAGE_CHARS) {
+        throw new Error(`${label}图片体积过大（编码后须不超过 6 MB）。`);
+      }
+      return clean;
+    }
+    if (trimmed.length > 2048) throw new Error(`${label}链接最多 2048 字。`);
+    let address;
+    try { address = new URL(trimmed); } catch { throw new Error(`${label}须为有效的 HTTPS 图片链接或 data:image/... Base64。`); }
+    if (!["https:", "http:"].includes(address.protocol) || address.username || address.password) {
+      throw new Error(`${label}须为有效的 HTTPS/HTTP 图片链接。`);
+    }
+    return address.href;
+  }
+
+  async function fileToCompactDataUrl(file, maxEdge = 1500) {
+    if (!file || typeof file.size !== "number" || !file.size) throw new Error("请选择非空图片文件。");
+    if (file.size > 15 * 1024 * 1024) throw new Error("单张配图文件不能超过 15 MB。");
+    const url = URL.createObjectURL(file);
+    try {
+      const img = await new Promise((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = () => reject(new Error("无法解码所选图片，请更换 JPG/PNG/WEBP 格式。"));
+        el.src = url;
+      });
+      const nw = img.naturalWidth || img.width;
+      const nh = img.naturalHeight || img.height;
+      const scale = Math.min(1, maxEdge / Math.max(1, nw, nh));
+      const tw = Math.max(1, Math.round(nw * scale));
+      const th = Math.max(1, Math.round(nh * scale));
+      const cnv = document.createElement("canvas");
+      cnv.width = tw;
+      cnv.height = th;
+      const ctx = cnv.getContext("2d");
+      ctx.drawImage(img, 0, 0, tw, th);
+      if (file.type === "image/png" && file.size <= 300 * 1024) {
+        return cnv.toDataURL("image/png");
+      }
+      return cnv.toDataURL("image/jpeg", 0.88);
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+
   function normalizeEvidence(rawEvidence) {
     if (rawEvidence === undefined) return undefined;
     if (!rawEvidence || typeof rawEvidence !== "object" || Array.isArray(rawEvidence)) {
@@ -195,6 +250,9 @@
     const upvotes = textField(input.upvotes == null ? "" : String(input.upvotes), "赞同数", 32);
     const comments = textField(input.comments == null ? "" : String(input.comments), "评论数", 32);
     const url = normalizeUrl(input.url);
+    const cover_image = normalizeImageRef(input.cover_image, "封面配图");
+    const cover_image_caption = textField(input.cover_image_caption ?? "", "封面图注", 90);
+    const coverImageFile = typeof Blob !== "undefined" && input.coverImageFile instanceof Blob ? input.coverImageFile : undefined;
 
     if (!Array.isArray(input.answers) || input.answers.length < 1 || input.answers.length > 10) {
       throw new Error("双语回答列表需包含 1 到 10 条回答。");
@@ -208,8 +266,11 @@
       const ansUpvotes = textField(item.upvotes == null ? "" : String(item.upvotes), `第 ${idx + 1} 条赞同数`, 32);
       const en = textField(item.en ?? "", `第 ${idx + 1} 条英文内容`, 2500);
       const zh = textField(item.zh ?? "", `第 ${idx + 1} 条中文翻译`, 2500);
-      if (!en && !zh) {
-        throw new Error(`第 ${idx + 1} 条回答至少填写英文原文或中文翻译。`);
+      const image = normalizeImageRef(item.image, `第 ${idx + 1} 条配图`);
+      const image_caption = textField(item.image_caption ?? "", `第 ${idx + 1} 条配图说明`, 90);
+      const imageFile = typeof Blob !== "undefined" && item.imageFile instanceof Blob ? item.imageFile : undefined;
+      if (!en && !zh && !image && !imageFile) {
+        throw new Error(`第 ${idx + 1} 条回答至少填写英文原文、中文翻译或配图。`);
       }
       const rawVocab = Array.isArray(item.vocab) ? item.vocab : [];
       const vocab = [];
@@ -219,7 +280,7 @@
         const meaning = textField(v.meaning ?? "", "地道表达释义", 160);
         if (phrase) vocab.push({ phrase, meaning });
       }
-      return { author, meta, upvotes: ansUpvotes, en, zh, vocab };
+      return { author, meta, upvotes: ansUpvotes, en, zh, vocab, image, image_caption, ...(imageFile ? { imageFile } : {}) };
     });
 
     const ending_question = textField(input.ending_question ?? "", "尾卡互动提问", 300);
@@ -237,6 +298,8 @@
     return {
       preset, platform, community, issue_tag,
       question_zh, question_en, question_author, upvotes, comments, url,
+      cover_image, cover_image_caption,
+      ...(coverImageFile ? { coverImageFile } : {}),
       answers, ending_question, cta_badge, cta_text,
       exportVideo,
       ...audio,
@@ -363,6 +426,7 @@
     const notesText = notesLines.join("\n");
     const notes = new Blob([notesText], { type: "text/markdown;charset=utf-8" });
 
+    const compactImgRef = (val) => (typeof val === "string" && val.startsWith("data:image/") ? "[inline-data-image]" : val);
     const source = {
       preset: spec.preset,
       platform: spec.platform,
@@ -370,8 +434,10 @@
       issue_tag: spec.issue_tag,
       question_zh: spec.question_zh,
       question_en: spec.question_en,
+      cover_image: compactImgRef(spec.cover_image),
+      cover_image_caption: spec.cover_image_caption,
       url: spec.url,
-      answers: spec.answers,
+      answers: spec.answers.map(({ imageFile: _f, ...rest }) => ({ ...rest, image: compactImgRef(rest.image) })),
       ...(spec.evidence === undefined ? {} : { evidence: spec.evidence })
     };
 
@@ -463,9 +529,14 @@
     "   - 中文 zh 必须自然克制、有锋芒，严禁生硬欧化翻译腔。",
     "   - 英文 en 每条用 **...** 标 1–2 处核心地道短语（2–8 个英文词）；中文 zh 每条用 **...** 标 1–2 处反转或金句（严格 8–22 个汉字，浅色内页自动渲染荧光笔划线，深色封面自动渲染香槟金胶囊）。",
     "   - 4 条禁忌：严禁整段全用 **...** 包裹；严禁零碎标 2–4 字普通词；严禁跨换行（**不能\\n换行**）或漏闭合 **；严禁编造事实或爹味说教结尾。",
-    "3. 在 https://pkc-www.github.io/quora-studio/ 一键出片：",
-    "   - 打开工作台，直接调用 await window.QuoraStudio.generateThread(input)（preset: \"quora-editorial\", platform: \"Quora\", exportVideo: true, music: \"builtin\" 或自定义音频，musicVolume: 0.65），或填写默认「双语杂志卡片」表单点击生成。",
-    "   - 下载全套 card-01.png..card-0N.png（3:4 图文直发）、final.mp4（9:16 翻页视频）、publish.md 与 bilingual-deck-kit.zip。",
+    "3. 原帖配图自动入卡规范（V2.1 自适应画幅，高点击高互动核心）：",
+    "   - 选图标准：遇到含真实照片、前后对比图、数据图表、关键邮件/账单/白板实拍的高赞回答，优先提取配图填入 `answers[i].image` 并配一句 10–28 字中文 `image_caption`；若全帖有 1 张极具视觉悬念的实拍图，可同步填入顶层 `cover_image`（配 `cover_image_caption`）强化双列封面点击率。",
+    "   - 5 不抓铁律：严禁抓取答主小头像（URL 含 `main-thumb-t-` 或宽高 `< 240×160`）、界面小图标、模糊低清缩略图、无关装饰网图、带站外引流二维码的水印图。",
+    "   - 提取与传参双通道：① 首选直传高清原图地址——在 Quora 回答 DOM 内筛选 `img.naturalWidth >= 240 && img.naturalHeight >= 160 && !img.src.includes('main-thumb-t-')`，优先提取 `https://qph.cf2.quoracdn.net/main-qimg-...` 直接填入 `image`（工作台自动走直连 + `wsrv.nl` 跨域通道拉取）；② 100% 防盗链兜底——若目标图限制外链，直接在已打开的 Quora 原帖标签页内用 Canvas 把该 `<img>` 导出为 `data:image/jpeg;base64,...` 传入 `image`（或下载后在表单上传图片）。",
+    "   - 免裁剪自适应尺寸：你不需要提前裁图——引擎会自动将横图圆角铺满、方图/竖图配同色系高斯模糊柔光衬底完整居中不裁切、超长截图做首屏精裁并自动按字数智能排为单卡、双卡或三卡（原帖配图特写卡 + EN + ZH）。",
+    "4. 在 https://pkc-www.github.io/quora-studio/ 一键出片：",
+    "   - 打开工作台，直接调用 `await window.QuoraStudio.generateThread(input)`（`preset: \"quora-editorial\"`, `platform: \"Quora\"`, `exportVideo: true`, `music: \"builtin\"` 或自定义音频，`musicVolume: 0.65`），或填写默认「双语杂志卡片」表单点击生成。",
+    "   - 下载全套 `card-01.png..card-0N.png`（`3:4` 图文直发）、`final.mp4`（`9:16` 翻页视频）、`publish.md` 与 `bilingual-deck-kit.zip`。",
     "",
     "四、小红书发布 SOP 与变现闭环",
     "1. 每日黄金时段（07:30–08:30 / 12:00–13:30 / 20:30–22:30）日更 1 篇 3:4 套图，每周穿插 1–2 条 9:16 翻页视频吃视频流量扶持。",
@@ -774,6 +845,8 @@
       upvotes: byId("deck-upvotes"),
       comments: byId("deck-comments"),
       url: byId("deck-url"),
+      cover_image: byId("deck-cover-image"),
+      cover_image_caption: byId("deck-cover-image-caption"),
       ending_question: byId("deck-ending-question"),
       cta_badge: byId("deck-cta-badge"),
       cta_text: byId("deck-cta-text"),
@@ -781,6 +854,34 @@
       musicStart: byId("deck-music-start"),
       musicVolume: byId("deck-music-volume")
     };
+    const deckCoverImageFile = byId("deck-cover-image-file");
+    const deckClearCoverImage = byId("deck-clear-cover-image");
+    if (deckCoverImageFile) {
+      deckCoverImageFile.addEventListener("change", async () => {
+        const file = deckCoverImageFile.files?.[0];
+        if (!file) return;
+        try {
+          const dataUrl = await fileToCompactDataUrl(file);
+          if (deckFields.cover_image) deckFields.cover_image.value = dataUrl;
+          refreshDeck();
+          saveDeckDraft();
+          showDeckDraftPreview();
+        } catch (err) {
+          deckStatus.classList.add("error");
+          deckStatus.textContent = err.message || "封面配图加载失败。";
+        }
+      });
+    }
+    if (deckClearCoverImage) {
+      deckClearCoverImage.addEventListener("click", () => {
+        if (deckFields.cover_image) deckFields.cover_image.value = "";
+        if (deckFields.cover_image_caption) deckFields.cover_image_caption.value = "";
+        if (deckCoverImageFile) deckCoverImageFile.value = "";
+        refreshDeck();
+        saveDeckDraft();
+        showDeckDraftPreview();
+      });
+    }
     const deckExportVideoEl = byId("deck-export-video");
     const deckAnswersBox = byId("deck-answers");
     const deckMusicFile = byId("deck-music-file");
@@ -890,6 +991,62 @@
           (v) => { ans.vocab = parseVocabLines(v); }
         );
 
+        const imgLbl = document.createElement("label");
+        imgLbl.textContent = "回答配图（可选：填 Quora 原图链接 / Base64，或上传图片，自动适配 3:4 版面）";
+        const imgRow = document.createElement("div");
+        imgRow.className = "deck-img-row";
+        const imgInp = document.createElement("input");
+        imgInp.value = ans.image || "";
+        imgInp.placeholder = "https://qph.cf2.quoracdn.net/... 或 data:image/...";
+        imgInp.addEventListener("input", () => { ans.image = imgInp.value; });
+        const imgUploadLbl = document.createElement("label");
+        imgUploadLbl.className = "button compact-btn";
+        imgUploadLbl.textContent = "上传图";
+        const imgFile = document.createElement("input");
+        imgFile.type = "file";
+        imgFile.accept = "image/*";
+        imgFile.hidden = true;
+        imgFile.addEventListener("change", async () => {
+          const f = imgFile.files?.[0];
+          if (!f) return;
+          try {
+            const dataUrl = await fileToCompactDataUrl(f);
+            ans.image = dataUrl;
+            imgInp.value = dataUrl;
+            refreshDeck();
+            saveDeckDraft();
+            showDeckDraftPreview();
+          } catch (err) {
+            deckStatus.classList.add("error");
+            deckStatus.textContent = err.message || "配图读取失败。";
+          }
+        });
+        imgUploadLbl.appendChild(imgFile);
+        const clearImgBtn = document.createElement("button");
+        clearImgBtn.type = "button";
+        clearImgBtn.className = "text-button";
+        clearImgBtn.textContent = "清除";
+        clearImgBtn.addEventListener("click", () => {
+          ans.image = "";
+          ans.image_caption = "";
+          imgInp.value = "";
+          capInp.value = "";
+          imgFile.value = "";
+          refreshDeck();
+          saveDeckDraft();
+          showDeckDraftPreview();
+        });
+        imgRow.append(imgInp, imgUploadLbl, clearImgBtn);
+        card.append(imgLbl, imgRow);
+
+        const capLbl = document.createElement("label");
+        capLbl.textContent = "配图说明 / 图注（可选，最多 90 字）";
+        const capInp = document.createElement("input");
+        capInp.value = ans.image_caption || "";
+        capInp.placeholder = "如 原帖实拍对比图";
+        capInp.addEventListener("input", () => { ans.image_caption = capInp.value; });
+        card.append(capLbl, capInp);
+
         deckAnswersBox.appendChild(card);
       });
     };
@@ -969,7 +1126,22 @@
         stats.className = "deck-pv-muted";
         const st = [spec.upvotes && `赞同 ${spec.upvotes}`, spec.comments && `评论 ${spec.comments}`].filter(Boolean).join(" · ");
         stats.textContent = st || "VERIFIED THREAD · 双语精读";
-        card.append(meta, en, stats);
+        card.append(meta, en);
+        if (spec.cover_image) {
+          const img = document.createElement("img");
+          img.className = "deck-pv-img";
+          img.src = spec.cover_image;
+          img.referrerPolicy = "no-referrer";
+          img.alt = spec.cover_image_caption || "封面配图";
+          card.appendChild(img);
+          if (spec.cover_image_caption) {
+            const cap = document.createElement("div");
+            cap.className = "deck-pv-muted";
+            cap.textContent = `▲ ${spec.cover_image_caption}`;
+            card.appendChild(cap);
+          }
+        }
+        card.appendChild(stats);
         deckPreviewEl.appendChild(card);
       } else if (previewCardIndex === total - 1) {
         deckPreviewEl.dataset.kind = "closing";
@@ -995,6 +1167,20 @@
         author.className = "deck-pv-author";
         author.textContent = `${ans.author || "匿名答主"}${ans.upvotes ? ` · ▲ ${ans.upvotes}` : ""}`;
         card.appendChild(author);
+        if (ans.image) {
+          const img = document.createElement("img");
+          img.className = "deck-pv-img";
+          img.src = ans.image;
+          img.referrerPolicy = "no-referrer";
+          img.alt = ans.image_caption || "回答配图";
+          card.appendChild(img);
+          if (ans.image_caption) {
+            const cap = document.createElement("div");
+            cap.className = "deck-pv-muted";
+            cap.textContent = `▲ ${ans.image_caption}`;
+            card.appendChild(cap);
+          }
+        }
         if (ans.en) {
           const en = document.createElement("p");
           en.className = "deck-pv-en deck-pv-quote";

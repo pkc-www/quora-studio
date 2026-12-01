@@ -1061,7 +1061,219 @@
     context.restore();
   }
 
-  function drawCoverCard(context, spec, preset) {
+  async function decodeImageBlob(blob) {
+    if (!blob || !blob.size) throw new Error('图片内容为空。');
+    if (typeof globalThis.createImageBitmap === 'function') {
+      const bmp = await globalThis.createImageBitmap(blob);
+      return {
+        source: bmp,
+        width: bmp.width,
+        height: bmp.height,
+        close() {
+          if (typeof bmp.close === 'function') bmp.close();
+        }
+      };
+    }
+    const url = URL.createObjectURL(blob);
+    try {
+      const img = await new Promise((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = () => reject(new Error('无法解码图片。'));
+        el.src = url;
+      });
+      return {
+        source: img,
+        width: img.naturalWidth || img.width,
+        height: img.naturalHeight || img.height,
+        close() {
+          URL.revokeObjectURL(url);
+        }
+      };
+    } catch (err) {
+      URL.revokeObjectURL(url);
+      throw err;
+    }
+  }
+
+  async function fetchImageWithTimeout(url, timeoutMs = 10000) {
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+    try {
+      const res = await fetch(url, {
+        mode: 'cors',
+        credentials: 'omit',
+        referrerPolicy: 'no-referrer',
+        ...(controller ? { signal: controller.signal } : {})
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const ct = (res.headers.get('content-type') || '').toLowerCase();
+      if (ct && !ct.startsWith('image/') && !ct.includes('octet-stream')) {
+        throw new Error('非图片响应');
+      }
+      const blob = await res.blob();
+      if (!blob || blob.size < 64) throw new Error('图片体积异常');
+      return blob;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
+  async function loadDeckImage(src, imageFile = null) {
+    if (imageFile && typeof imageFile.size === 'number' && imageFile.size > 0) {
+      return decodeImageBlob(imageFile);
+    }
+    const clean = typeof src === 'string' ? src.trim() : '';
+    if (!clean) return null;
+    if (clean.startsWith('data:image/') || clean.startsWith('blob:')) {
+      const res = await fetch(clean);
+      return decodeImageBlob(await res.blob());
+    }
+    if (/^https?:\/\//iu.test(clean)) {
+      const candidates = [
+        clean,
+        `https://wsrv.nl/?url=${encodeURIComponent(clean)}&w=1600&we`,
+        `https://images.weserv.nl/?url=${encodeURIComponent(clean)}&w=1600&we`
+      ];
+      let lastErr;
+      for (const candidate of candidates) {
+        try {
+          const blob = await fetchImageWithTimeout(candidate, 10000);
+          return await decodeImageBlob(blob);
+        } catch (err) {
+          lastErr = err;
+        }
+      }
+      throw new Error(
+        `配图加载失败（${clean.slice(0, 56)}…）：目标站点限制了跨域访问，请在原帖将图片转为 data:image/... Base64 或直接上传本地图片文件。`,
+        { cause: lastErr }
+      );
+    }
+    throw new Error('配图地址须为有效的 https:// 链接、data:image/... Base64 或本地上传文件。');
+  }
+
+  function measureEditorialImage(context, img, slotW, minBoxH, maxBoxH, caption = '') {
+    if (!img || !img.width || !img.height) return null;
+    const iw = img.width;
+    const ih = img.height;
+    const aspect = iw / Math.max(1, ih);
+    let boxH;
+    let mode;
+    if (aspect > 2.4) {
+      const naturalH = Math.round(slotW / aspect);
+      boxH = Math.max(minBoxH, Math.min(maxBoxH, naturalH + 28));
+      mode = 'contain-matte';
+    } else if (aspect >= 1.26) {
+      const naturalH = Math.round(slotW / aspect);
+      boxH = Math.max(minBoxH, Math.min(maxBoxH, naturalH));
+      mode = naturalH <= boxH * 1.14 ? 'cover' : 'contain-matte';
+    } else if (aspect >= 0.42) {
+      const naturalH = Math.round((slotW * 0.88) / aspect);
+      boxH = Math.max(minBoxH, Math.min(maxBoxH, naturalH));
+      mode = 'contain-matte';
+    } else {
+      boxH = maxBoxH;
+      mode = 'top-crop-matte';
+    }
+
+    const cleanCaption = (caption || '').trim();
+    let captionLines = [];
+    if (cleanCaption) {
+      setFont(context, 22);
+      captionLines = wrap(context, `▲ ${cleanCaption}`, slotW - 12).slice(0, 2);
+    }
+    const captionH = captionLines.length ? 10 + captionLines.length * 30 : 0;
+    return {
+      img,
+      slotW,
+      boxH,
+      mode,
+      captionLines,
+      totalH: boxH + captionH
+    };
+  }
+
+  function drawEditorialImage(context, layout, preset, x, y, mutedColor = null, borderColor = null) {
+    if (!layout || !layout.img) return 0;
+    const { img, slotW, boxH, mode, captionLines } = layout;
+    const iw = img.width;
+    const ih = img.height;
+    const radius = 18;
+
+    context.save();
+    context.imageSmoothingEnabled = true;
+    if ('imageSmoothingQuality' in context) context.imageSmoothingQuality = 'high';
+    context.beginPath();
+    if (typeof context.roundRect === 'function') {
+      context.roundRect(x, y, slotW, boxH, radius);
+    } else {
+      context.rect(x, y, slotW, boxH);
+    }
+    context.clip();
+
+    context.fillStyle = preset.vocabBg;
+    context.fillRect(x, y, slotW, boxH);
+
+    if (mode === 'cover') {
+      const scale = Math.max(slotW / iw, boxH / ih);
+      const dw = iw * scale;
+      const dh = ih * scale;
+      const dx = x + (slotW - dw) / 2;
+      const dy = y + (boxH - dh) / 2;
+      context.drawImage(img.source, dx, dy, dw, dh);
+    } else {
+      context.save();
+      const bgScale = Math.max((slotW + 56) / iw, (boxH + 56) / ih);
+      const bgW = iw * bgScale;
+      const bgH = ih * bgScale;
+      if ('filter' in context) context.filter = 'blur(22px)';
+      context.globalAlpha = 0.28;
+      context.drawImage(img.source, x + (slotW - bgW) / 2, y + (boxH - bgH) / 2, bgW, bgH);
+      context.restore();
+
+      const cropH = mode === 'top-crop-matte' ? Math.min(ih, Math.round(iw / 0.48)) : ih;
+      const padX = 14;
+      const padY = 10;
+      const availW = slotW - padX * 2;
+      const availH = boxH - padY * 2;
+      const scale = Math.min(availW / iw, availH / cropH);
+      const dw = Math.round(iw * scale);
+      const dh = Math.round(cropH * scale);
+      const dx = Math.round(x + (slotW - dw) / 2);
+      const dy = Math.round(y + (boxH - dh) / 2);
+
+      context.save();
+      context.shadowColor = 'rgba(0, 0, 0, 0.18)';
+      context.shadowBlur = 18;
+      context.shadowOffsetY = 4;
+      context.drawImage(img.source, 0, 0, iw, cropH, dx, dy, dw, dh);
+      context.restore();
+    }
+    context.restore();
+
+    context.save();
+    context.strokeStyle = borderColor || preset.innerCardBorder;
+    context.lineWidth = 1.5;
+    context.beginPath();
+    if (typeof context.roundRect === 'function') {
+      context.roundRect(x, y, slotW, boxH, radius);
+    } else {
+      context.rect(x, y, slotW, boxH);
+    }
+    context.stroke();
+    context.restore();
+
+    if (captionLines.length) {
+      setFont(context, 22);
+      context.fillStyle = mutedColor || preset.innerMuted;
+      captionLines.forEach((line, idx) => {
+        context.fillText(line, x + 4, y + boxH + 10 + idx * 30);
+      });
+    }
+    return layout.totalH;
+  }
+
+  function drawCoverCard(context, spec, preset, coverImg = null) {
     const grad = context.createLinearGradient(0, 0, 0, CARD_H);
     grad.addColorStop(0, preset.coverBgTop);
     grad.addColorStop(1, preset.coverBgBottom);
@@ -1089,17 +1301,18 @@
     context.globalAlpha = 1;
 
     // Large Chinese headline with highlight capsules.
-    let headlineSize = 62;
+    const maxHeadlineRows = coverImg ? 3 : 4;
+    let headlineSize = coverImg ? 58 : 62;
     let headlineRuns = [];
     for (; headlineSize >= 44; headlineSize -= 4) {
       setFont(context, headlineSize);
       headlineRuns = wrapRuns(context, spec.question_zh, innerW, true);
-      if (headlineRuns.length <= 4) break;
+      if (headlineRuns.length <= maxHeadlineRows) break;
     }
     const headlineLineH = Math.round(headlineSize * 1.38);
     let y = 186;
     setFont(context, headlineSize);
-    for (const runs of headlineRuns.slice(0, 4)) {
+    for (const runs of headlineRuns.slice(0, maxHeadlineRows)) {
       drawDeckRuns(context, runs, margin, y, headlineSize, preset.coverInk, preset.coverHlBg, preset.coverHlInk, preset.coverDarkHl);
       y += headlineLineH;
     }
@@ -1107,13 +1320,27 @@
     // Dynamically sized prompt card vertically centered between headline and bottom footer.
     const promptPad = 46;
     const promptBodyW = innerW - promptPad * 2;
-    const enLayout = spec.question_en
-      ? wrapParagraphs(context, spec.question_en, promptBodyW, 34, 52, 14, false)
+    const enLayoutFull = spec.question_en
+      ? wrapParagraphs(context, spec.question_en, promptBodyW, coverImg ? 30 : 34, coverImg ? 44 : 52, 14, false)
       : { items: [], height: 0 };
-    const spaceTop = y + 36;
+    const enItems = coverImg ? enLayoutFull.items.slice(0, 3) : enLayoutFull.items;
+    const enHeight = enItems.length ? (enItems[enItems.length - 1].yOffset + (coverImg ? 44 : 52)) : 0;
+    const spaceTop = y + (coverImg ? 26 : 36);
     const spaceBottom = CARD_H - 136;
-    const desiredH = 44 + 58 + (enLayout.height ? enLayout.height + 26 : 16) + 64 + 44 + 44;
-    const promptH = Math.min(spaceBottom - spaceTop, Math.max(320, desiredH));
+    const maxCoverZone = Math.max(200, spaceBottom - spaceTop - (44 + 58 + (enHeight ? enHeight + 20 : 12) + 64 + 44 + 44));
+    const coverImgLayout = coverImg
+      ? measureEditorialImage(
+          context,
+          coverImg,
+          promptBodyW,
+          Math.min(220, maxCoverZone),
+          Math.min(360, maxCoverZone),
+          spec.cover_image_caption || ''
+        )
+      : null;
+    const imgBlockH = coverImgLayout ? coverImgLayout.totalH + 22 : 0;
+    const desiredH = 44 + 58 + (enHeight ? enHeight + 22 : 16) + imgBlockH + 64 + 44 + 44;
+    const promptH = Math.min(spaceBottom - spaceTop, Math.max(coverImgLayout ? 520 : 320, desiredH));
     const promptY = spaceTop + Math.max(0, Math.floor((spaceBottom - spaceTop - promptH) / 2));
     drawCardShadowRect(context, margin, promptY, innerW, promptH, 28, preset.coverCardBg, null, 0);
 
@@ -1134,12 +1361,20 @@
     context.fillStyle = preset.coverCardMuted;
     context.fillText(ellipsize(context, who, promptBodyW - 56), margin + promptPad + 50, promptY + promptPad + 6);
 
-    setFont(context, 34);
+    const enFontSize = coverImg ? 30 : 34;
+    setFont(context, enFontSize);
     const enStartY = promptY + promptPad + 64;
-    const enBottomLimit = promptY + promptH - 148;
-    for (const row of enLayout.items) {
-      if (enStartY + row.yOffset + 46 > enBottomLimit) break;
-      drawDeckRuns(context, row.runs, margin + promptPad, enStartY + row.yOffset, 34, preset.coverCardInk, preset.innerHlBg, preset.coverCardInk, false);
+    const enBottomLimit = promptY + promptH - 148 - imgBlockH;
+    let drawnEnBottom = enStartY;
+    for (const row of enItems) {
+      if (enStartY + row.yOffset + 42 > enBottomLimit) break;
+      drawDeckRuns(context, row.runs, margin + promptPad, enStartY + row.yOffset, enFontSize, preset.coverCardInk, preset.innerHlBg, preset.coverCardInk, false);
+      drawnEnBottom = enStartY + row.yOffset + (coverImg ? 44 : 50);
+    }
+
+    if (coverImgLayout) {
+      const imgY = (enItems.length ? drawnEnBottom + 14 : enStartY);
+      drawEditorialImage(context, coverImgLayout, preset, margin + promptPad, imgY, preset.coverCardMuted, preset.innerCardBorder);
     }
 
     // Tasteful editorial summary pill inside prompt card.
@@ -1291,112 +1526,191 @@
     const preset = resolveDeckPreset(spec.preset);
     const textPieces = [
       spec.platform, spec.community, spec.issue_tag, spec.question_zh, spec.question_en,
-      spec.question_author, spec.ending_question, spec.cta_badge, spec.cta_text,
-      '双语精读左滑看高赞神回复中文精译地道表达'
+      spec.question_author, spec.cover_image_caption, spec.ending_question, spec.cta_badge, spec.cta_text,
+      '双语精读左滑看高赞神回复中文精译地道表达原帖配图左滑看双语全文'
     ];
     for (const answer of spec.answers) {
-      textPieces.push(answer.author, answer.meta, answer.en, answer.zh);
+      textPieces.push(answer.author, answer.meta, answer.en, answer.zh, answer.image_caption);
       for (const item of answer.vocab || []) textPieces.push(item.phrase, item.meaning);
     }
     const fontSample = Array.from(new Set(Array.from(textPieces.filter(Boolean).join('')))).join('');
     await document.fonts.load('42px "Quora CJK"', fontSample);
     onProgress(5);
 
-    const [surface, context] = canvas(CARD_W, CARD_H);
-    const cardInnerW = CARD_W - 224; // 64 card margin + 48 inner pad on each side
-    const plan = [{ type: 'cover', duration: 3.0 }];
-    const cardLabels = ['封面'];
+    const [coverImg, answerImgs] = await Promise.all([
+      loadDeckImage(spec.cover_image || '', spec.coverImageFile || null),
+      Promise.all(spec.answers.map(ans => loadDeckImage(ans.image || '', ans.imageFile || null)))
+    ]);
+    onProgress(12);
 
-    spec.answers.forEach((answer, answerIndex) => {
-      const enLayout = answer.en
-        ? wrapParagraphs(context, answer.en, cardInnerW - 28, 36, 54, 14, true)
-        : { items: [], height: 0 };
-      const zhLayout = answer.zh
-        ? wrapParagraphs(context, answer.zh, cardInnerW, 42, 66, 18, true)
-        : { items: [], height: 0 };
-      const vocabLayout = measureVocabLayout(context, answer.vocab, cardInnerW);
-      const totalBodyH =
-        enLayout.height +
-        (enLayout.height && zhLayout.height ? 44 : 0) +
-        zhLayout.height +
-        (vocabLayout.height ? 28 + vocabLayout.height : 0);
+    try {
+      const [surface, context] = canvas(CARD_W, CARD_H);
+      const cardInnerW = CARD_W - 224; // 64 card margin + 48 inner pad on each side
+      const plan = [{ type: 'cover', duration: coverImg ? 3.5 : 3.0 }];
+      const cardLabels = ['封面'];
 
-      const textChars = Array.from(`${answer.en || ''}${answer.zh || ''}`).length;
-      if (totalBodyH <= 980) {
-        const dur = Math.min(7.5, Math.max(4.5, Number((4.2 + textChars / 90).toFixed(2))));
-        plan.push({ type: 'bilingual', answer, answerIndex, enLayout, zhLayout, vocabLayout, duration: dur });
-        cardLabels.push(`回答 ${answerIndex + 1}`);
-      } else {
-        const enChars = Array.from(answer.en || '').length;
-        const zhChars = Array.from(answer.zh || '').length;
+      spec.answers.forEach((answer, answerIndex) => {
+        const ansImg = answerImgs[answerIndex] || null;
+        const caption = answer.image_caption || '';
+        const enLayout = answer.en
+          ? wrapParagraphs(context, answer.en, cardInnerW - 28, 36, 54, 14, true)
+          : { items: [], height: 0 };
+        const zhLayout = answer.zh
+          ? wrapParagraphs(context, answer.zh, cardInnerW, 42, 66, 18, true)
+          : { items: [], height: 0 };
+        const vocabLayout = measureVocabLayout(context, answer.vocab, cardInnerW);
+        const totalTextH =
+          enLayout.height +
+          (enLayout.height && zhLayout.height ? 44 : 0) +
+          zhLayout.height +
+          (vocabLayout.height ? 28 + vocabLayout.height : 0);
+
+        const textChars = Array.from(`${answer.en || ''}${answer.zh || ''}`).length;
+
+        if (!ansImg) {
+          if (totalTextH <= 980) {
+            const dur = Math.min(7.5, Math.max(4.5, Number((4.2 + textChars / 90).toFixed(2))));
+            plan.push({ type: 'bilingual', answer, answerIndex, enLayout, zhLayout, vocabLayout, duration: dur });
+            cardLabels.push(`回答 ${answerIndex + 1}`);
+          } else {
+            const enChars = Array.from(answer.en || '').length;
+            const zhChars = Array.from(answer.zh || '').length;
+            if (enLayout.items.length || vocabLayout.rows.length) {
+              const enDur = Math.min(7.5, Math.max(4.5, Number((4.2 + enChars / 110).toFixed(2))));
+              plan.push({ type: 'en', answer, answerIndex, enLayout, vocabLayout, duration: enDur });
+              cardLabels.push(`回答 ${answerIndex + 1} (EN)`);
+            }
+            if (zhLayout.items.length) {
+              const zhDur = Math.min(7.5, Math.max(4.5, Number((4.2 + zhChars / 70).toFixed(2))));
+              plan.push({ type: 'zh', answer, answerIndex, zhLayout, duration: zhDur });
+              cardLabels.push(`回答 ${answerIndex + 1} (ZH)`);
+            }
+          }
+          return;
+        }
+
+        // Answer contains an image: try 1-card -> 2-card (EN+Image / ZH) -> 3-card Showcase (Image / EN / ZH).
+        const imgStacked = measureEditorialImage(context, ansImg, cardInnerW, 200, 360, caption);
+        if (imgStacked && imgStacked.totalH + 24 + totalTextH <= 980) {
+          const dur = Math.min(8.5, Math.max(5.2, Number((5.0 + textChars / 90).toFixed(2))));
+          plan.push({ type: 'bilingual', answer, answerIndex, imgLayout: imgStacked, enLayout, zhLayout, vocabLayout, duration: dur });
+          cardLabels.push(`回答 ${answerIndex + 1}`);
+          return;
+        }
+
+        const enCardOverhead = enLayout.height + (vocabLayout.height ? 26 + vocabLayout.height : 0);
+        const availImgOnEn = 950 - enCardOverhead - 24;
+        if (availImgOnEn >= 250 && (enLayout.items.length || vocabLayout.rows.length)) {
+          const imgOnEn = measureEditorialImage(context, ansImg, cardInnerW, 210, Math.min(460, availImgOnEn), caption);
+          if (imgOnEn && imgOnEn.totalH <= availImgOnEn) {
+            const enChars = Array.from(answer.en || '').length;
+            const zhChars = Array.from(answer.zh || '').length;
+            const enDur = Math.min(8.5, Math.max(5.2, Number((5.0 + enChars / 110).toFixed(2))));
+            plan.push({ type: 'en', answer, answerIndex, imgLayout: imgOnEn, enLayout, vocabLayout, duration: enDur });
+            cardLabels.push(`回答 ${answerIndex + 1} (EN)`);
+            if (zhLayout.items.length) {
+              const zhDur = Math.min(7.5, Math.max(4.5, Number((4.2 + zhChars / 70).toFixed(2))));
+              plan.push({ type: 'zh', answer, answerIndex, zhLayout, duration: zhDur });
+              cardLabels.push(`回答 ${answerIndex + 1} (ZH)`);
+            }
+            return;
+          }
+        }
+
+        // Fallback: dedicated 3-card Showcase (Card A: Hero Image, Card B: EN+Vocab, Card C: ZH).
+        const imgShowcase = measureEditorialImage(context, ansImg, cardInnerW, 360, 680, caption);
+        plan.push({ type: 'image', answer, answerIndex, imgLayout: imgShowcase, duration: 4.5 });
+        cardLabels.push(`回答 ${answerIndex + 1} (配图)`);
         if (enLayout.items.length || vocabLayout.rows.length) {
+          const enChars = Array.from(answer.en || '').length;
           const enDur = Math.min(7.5, Math.max(4.5, Number((4.2 + enChars / 110).toFixed(2))));
           plan.push({ type: 'en', answer, answerIndex, enLayout, vocabLayout, duration: enDur });
           cardLabels.push(`回答 ${answerIndex + 1} (EN)`);
         }
         if (zhLayout.items.length) {
+          const zhChars = Array.from(answer.zh || '').length;
           const zhDur = Math.min(7.5, Math.max(4.5, Number((4.2 + zhChars / 70).toFixed(2))));
           plan.push({ type: 'zh', answer, answerIndex, zhLayout, duration: zhDur });
           cardLabels.push(`回答 ${answerIndex + 1} (ZH)`);
         }
-      }
-    });
+      });
 
-    plan.push({ type: 'closing', duration: 3.5 });
-    cardLabels.push('互动尾卡');
+      plan.push({ type: 'closing', duration: 3.5 });
+      cardLabels.push('互动尾卡');
 
-    const cards = [];
-    const cardDurations = [];
-    const totalPages = plan.length;
-    for (let i = 0; i < totalPages; i++) {
-      const item = plan[i];
-      if (item.type === 'cover') {
-        drawCoverCard(context, spec, preset);
-      } else if (item.type === 'closing') {
-        drawClosingCard(context, spec, preset, totalPages);
-      } else {
-        drawInnerCardChrome(context, spec, preset, i + 1, totalPages);
-        drawAuthorHeader(context, item.answer, item.answerIndex, preset, item.type === 'zh' ? ' · 中文精译' : '');
-        let y = 266;
-        if (item.enLayout?.items.length) {
-          context.fillStyle = preset.accent;
-          fillRoundedRect(context, 112, y + 6, 4, Math.max(24, item.enLayout.height - 16), 2);
-          setFont(context, 36);
-          for (const row of item.enLayout.items) {
-            drawDeckRuns(context, row.runs, 138, y + row.yOffset, 36, preset.innerInk, preset.innerHlBg, preset.innerHlInk, preset.innerDarkHl);
+      const cards = [];
+      const cardDurations = [];
+      const totalPages = plan.length;
+      for (let i = 0; i < totalPages; i++) {
+        const item = plan[i];
+        if (item.type === 'cover') {
+          drawCoverCard(context, spec, preset, coverImg);
+        } else if (item.type === 'closing') {
+          drawClosingCard(context, spec, preset, totalPages);
+        } else {
+          drawInnerCardChrome(context, spec, preset, i + 1, totalPages);
+          const suffix = item.type === 'zh' ? ' · 中文精译' : item.type === 'image' ? ' · 原帖配图' : '';
+          drawAuthorHeader(context, item.answer, item.answerIndex, preset, suffix);
+          let y = 266;
+          if (item.type === 'image' && item.imgLayout) {
+            const availH = 1272 - y - 34;
+            const imgY = y + Math.max(0, Math.floor((availH - item.imgLayout.totalH) / 2));
+            drawEditorialImage(context, item.imgLayout, preset, 112, imgY, preset.innerMuted, preset.innerCardBorder);
+            setFont(context, 23);
+            context.fillStyle = preset.accent;
+            const cue = '∨ 左滑看双语全文';
+            context.fillText(cue, CARD_W - 112 - context.measureText(cue).width, 1296);
+          } else {
+            if (item.imgLayout) {
+              const drawnH = drawEditorialImage(context, item.imgLayout, preset, 112, y, preset.innerMuted, preset.innerCardBorder);
+              y += drawnH + 24;
+            }
+            if (item.enLayout?.items.length) {
+              context.fillStyle = preset.accent;
+              fillRoundedRect(context, 112, y + 6, 4, Math.max(24, item.enLayout.height - 16), 2);
+              setFont(context, 36);
+              for (const row of item.enLayout.items) {
+                drawDeckRuns(context, row.runs, 138, y + row.yOffset, 36, preset.innerInk, preset.innerHlBg, preset.innerHlInk, preset.innerDarkHl);
+              }
+              y += item.enLayout.height;
+            }
+            if (item.type === 'bilingual' && item.enLayout.items.length && item.zhLayout.items.length) {
+              context.fillStyle = preset.innerCardBorder;
+              context.fillRect(112, y + 18, cardInnerW, 1.5);
+              y += 44;
+            }
+            if (item.zhLayout?.items.length) {
+              setFont(context, 42);
+              for (const row of item.zhLayout.items) {
+                drawDeckRuns(context, row.runs, 112, y + row.yOffset, 42, preset.innerInk, preset.innerHlBg, preset.innerHlInk, preset.innerDarkHl);
+              }
+              y += item.zhLayout.height;
+            }
+            if (item.vocabLayout?.rows.length) {
+              const vocabY = item.type === 'en' ? Math.max(y + 24, 1272 - item.vocabLayout.height) : y + 24;
+              drawVocabBox(context, item.vocabLayout, preset, 112, vocabY, cardInnerW);
+            }
+            if (item.type === 'en') {
+              setFont(context, 23);
+              context.fillStyle = preset.accent;
+              const cue = '∨ 左滑看中文精译';
+              context.fillText(cue, CARD_W - 112 - context.measureText(cue).width, 1296);
+            }
           }
-          y += item.enLayout.height;
         }
-        if (item.type === 'bilingual' && item.enLayout.items.length && item.zhLayout.items.length) {
-          context.fillStyle = preset.innerCardBorder;
-          context.fillRect(112, y + 18, cardInnerW, 1.5);
-          y += 44;
-        }
-        if (item.zhLayout?.items.length) {
-          setFont(context, 42);
-          for (const row of item.zhLayout.items) {
-            drawDeckRuns(context, row.runs, 112, y + row.yOffset, 42, preset.innerInk, preset.innerHlBg, preset.innerHlInk, preset.innerDarkHl);
-          }
-          y += item.zhLayout.height;
-        }
-        if (item.vocabLayout?.rows.length) {
-          const vocabY = item.type === 'en' ? Math.max(y + 24, 1272 - item.vocabLayout.height) : y + 24;
-          drawVocabBox(context, item.vocabLayout, preset, 112, vocabY, cardInnerW);
-        }
-        if (item.type === 'en') {
-          setFont(context, 23);
-          context.fillStyle = preset.accent;
-          const cue = '∨ 左滑看中文精译';
-          context.fillText(cue, CARD_W - 112 - context.measureText(cue).width, 1296);
-        }
+        cards.push(await makeCover(surface));
+        cardDurations.push(item.duration);
+        onProgress(12 + Math.round(88 * (i + 1) / totalPages));
+        await nextTask();
       }
-      cards.push(await makeCover(surface));
-      cardDurations.push(item.duration);
-      onProgress(5 + Math.round(95 * (i + 1) / totalPages));
-      await nextTask();
+
+      return { cards, cardLabels, cardDurations, cover: cards[0] };
+    } finally {
+      if (coverImg && typeof coverImg.close === 'function') coverImg.close();
+      for (const img of answerImgs) {
+        if (img && typeof img.close === 'function') img.close();
+      }
     }
-
-    return { cards, cardLabels, cardDurations, cover: cards[0] };
   }
 
   async function renderThreadVideo(spec, cardBlobs, onProgress = () => {}) {

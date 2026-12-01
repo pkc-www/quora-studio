@@ -23,6 +23,26 @@ const assets = {
   notes: 'publish.md',
   kit: 'quora-studio.zip',
 };
+const imageMimeTypes = {
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif',
+};
+
+async function inlineLocalImage(ref, baseDir) {
+  if (typeof ref !== 'string') return ref;
+  const clean = ref.trim();
+  if (!clean || /^https?:\/\//i.test(clean) || /^data:image\//i.test(clean)) return ref;
+  const resolved = path.isAbsolute(clean) ? clean : path.resolve(baseDir, clean);
+  const ext = path.extname(resolved).toLowerCase();
+  const mime = imageMimeTypes[ext];
+  if (!mime) throw new Error(`不支持的本地配图格式：${clean}`);
+  const bytes = await fs.readFile(resolved);
+  if (!bytes.length) throw new Error(`配图文件为空：${clean}`);
+  return `data:${mime};base64,${bytes.toString('base64')}`;
+}
 
 async function downloadAsset(page, output, field, filename, timeout) {
   const [download] = await Promise.all([
@@ -70,7 +90,16 @@ async function main() {
   if (!['http:', 'https:'].includes(url.protocol)) throw new Error('--url 必须使用 HTTP 或 HTTPS');
 
   const [inputFile, outputDir = 'output'] = positionals;
+  const inputDir = path.dirname(path.resolve(inputFile));
   const input = JSON.parse((await fs.readFile(inputFile, 'utf8')).replace(/^\uFEFF/, ''));
+  if (input.cover_image) {
+    input.cover_image = await inlineLocalImage(input.cover_image, inputDir);
+  }
+  if (Array.isArray(input.answers)) {
+    for (const ans of input.answers) {
+      if (ans && ans.image) ans.image = await inlineLocalImage(ans.image, inputDir);
+    }
+  }
   let musicPayload = null;
   if (values.music) {
     const musicPath = path.resolve(values.music);

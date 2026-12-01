@@ -299,6 +299,10 @@ progress { width: 100%; margin-top: 16px; accent-color: var(--green); }
 .deck-pv-quote { border-left: 3px solid var(--dk-accent); padding-left: 8px; }
 .deck-pv-zh { margin: 0; font-size: .78rem; line-height: 1.55; white-space: pre-wrap; }
 .deck-pv-vocab { background: var(--dk-vocab-bg); padding: 7px 9px; border-radius: 7px; font-size: .69rem; white-space: pre-wrap; }
+.deck-pv-img { width: 100%; max-height: 118px; object-fit: contain; border-radius: 8px; background: var(--dk-vocab-bg); border: 1px solid var(--dk-card-border); display: block; }
+.deck-img-row { display: flex; align-items: center; gap: 6px; }
+.deck-img-row input { flex: 1; min-width: 0; }
+.compact-btn { padding: 6px 10px; font-size: .78rem; white-space: nowrap; cursor: pointer; margin: 0; }
 #deck-preview mark.hl { background: var(--dk-hl); color: inherit; border-radius: 3px; padding: 0 2px; }
 #deck-preview[data-kind="cover"] mark.hl,
 #deck-preview[data-kind="closing"] mark.hl,
