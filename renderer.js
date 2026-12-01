@@ -971,7 +971,31 @@
         height += lineHeight;
       }
     }
-    return { items, height };
+    return { fontSize, lineHeight, items, height };
+  }
+
+  function fitParagraphs(context, text, maxWidth, sizes, maxHeight, lineRatio, gapRatio, parseHighlights = true) {
+    if (!(text || '').trim()) return { fontSize: sizes[0], lineHeight: Math.round(sizes[0] * lineRatio), items: [], height: 0 };
+    let fitted = null;
+    for (const size of sizes) {
+      const lineH = Math.round(size * lineRatio);
+      const gap = Math.round(size * gapRatio);
+      fitted = wrapParagraphs(context, text, maxWidth, size, lineH, gap, parseHighlights);
+      if (fitted.height <= maxHeight) return fitted;
+    }
+    const { fontSize, lineHeight, items } = fitted;
+    const kept = items.filter(row => row.yOffset + lineHeight <= maxHeight);
+    if (!kept.length && items.length) kept.push(items[0]);
+    if (kept.length < items.length && kept.length) {
+      const last = kept[kept.length - 1];
+      const runs = last.runs.map(r => ({ ...r }));
+      if (runs.length) {
+        runs[runs.length - 1].text = runs[runs.length - 1].text.replace(/\s+$/u, '') + '…';
+      }
+      kept[kept.length - 1] = { ...last, runs };
+    }
+    const height = kept.length ? kept[kept.length - 1].yOffset + lineHeight : 0;
+    return { fontSize, lineHeight, items: kept, height };
   }
 
   function measureVocabLayout(context, vocabList, maxWidth) {
@@ -1553,11 +1577,11 @@
         const ansImg = answerImgs[answerIndex] || null;
         const caption = answer.image_caption || '';
         const enLayout = answer.en
-          ? wrapParagraphs(context, answer.en, cardInnerW - 28, 36, 54, 14, true)
-          : { items: [], height: 0 };
+          ? wrapParagraphs(context, answer.en, cardInnerW - 36, 36, 54, 14, true)
+          : { fontSize: 36, lineHeight: 54, items: [], height: 0 };
         const zhLayout = answer.zh
-          ? wrapParagraphs(context, answer.zh, cardInnerW, 42, 66, 18, true)
-          : { items: [], height: 0 };
+          ? wrapParagraphs(context, answer.zh, cardInnerW - 6, 42, 66, 18, true)
+          : { fontSize: 42, lineHeight: 66, items: [], height: 0 };
         const vocabLayout = measureVocabLayout(context, answer.vocab, cardInnerW);
         const totalTextH =
           enLayout.height +
@@ -1567,6 +1591,15 @@
 
         const textChars = Array.from(`${answer.en || ''}${answer.zh || ''}`).length;
 
+        const buildFittedEn = (imgLayoutOpt = null) => {
+          const imgH = imgLayoutOpt ? imgLayoutOpt.totalH + 24 : 0;
+          const vocabH = vocabLayout.height ? vocabLayout.height + 26 : 0;
+          const enBudget = Math.max(240, 960 - imgH - vocabH);
+          return fitParagraphs(context, answer.en, cardInnerW - 36, [36, 33, 30, 28, 25], enBudget, 1.48, 0.38, true);
+        };
+        const buildFittedZh = () =>
+          fitParagraphs(context, answer.zh, cardInnerW - 6, [42, 38, 34, 30, 27], 980, 1.54, 0.42, true);
+
         if (!ansImg) {
           if (totalTextH <= 980) {
             const dur = Math.min(7.5, Math.max(4.5, Number((4.2 + textChars / 90).toFixed(2))));
@@ -1575,14 +1608,16 @@
           } else {
             const enChars = Array.from(answer.en || '').length;
             const zhChars = Array.from(answer.zh || '').length;
-            if (enLayout.items.length || vocabLayout.rows.length) {
+            const fittedEn = buildFittedEn();
+            const fittedZh = buildFittedZh();
+            if (fittedEn.items.length || vocabLayout.rows.length) {
               const enDur = Math.min(7.5, Math.max(4.5, Number((4.2 + enChars / 110).toFixed(2))));
-              plan.push({ type: 'en', answer, answerIndex, enLayout, vocabLayout, duration: enDur });
+              plan.push({ type: 'en', answer, answerIndex, enLayout: fittedEn, vocabLayout, duration: enDur });
               cardLabels.push(`回答 ${answerIndex + 1} (EN)`);
             }
-            if (zhLayout.items.length) {
+            if (fittedZh.items.length) {
               const zhDur = Math.min(7.5, Math.max(4.5, Number((4.2 + zhChars / 70).toFixed(2))));
-              plan.push({ type: 'zh', answer, answerIndex, zhLayout, duration: zhDur });
+              plan.push({ type: 'zh', answer, answerIndex, zhLayout: fittedZh, duration: zhDur });
               cardLabels.push(`回答 ${answerIndex + 1} (ZH)`);
             }
           }
@@ -1606,11 +1641,12 @@
             const enChars = Array.from(answer.en || '').length;
             const zhChars = Array.from(answer.zh || '').length;
             const enDur = Math.min(8.5, Math.max(5.2, Number((5.0 + enChars / 110).toFixed(2))));
-            plan.push({ type: 'en', answer, answerIndex, imgLayout: imgOnEn, enLayout, vocabLayout, duration: enDur });
+            plan.push({ type: 'en', answer, answerIndex, imgLayout: imgOnEn, enLayout: buildFittedEn(imgOnEn), vocabLayout, duration: enDur });
             cardLabels.push(`回答 ${answerIndex + 1} (EN)`);
-            if (zhLayout.items.length) {
+            const fittedZh = buildFittedZh();
+            if (fittedZh.items.length) {
               const zhDur = Math.min(7.5, Math.max(4.5, Number((4.2 + zhChars / 70).toFixed(2))));
-              plan.push({ type: 'zh', answer, answerIndex, zhLayout, duration: zhDur });
+              plan.push({ type: 'zh', answer, answerIndex, zhLayout: fittedZh, duration: zhDur });
               cardLabels.push(`回答 ${answerIndex + 1} (ZH)`);
             }
             return;
@@ -1621,16 +1657,18 @@
         const imgShowcase = measureEditorialImage(context, ansImg, cardInnerW, 360, 680, caption);
         plan.push({ type: 'image', answer, answerIndex, imgLayout: imgShowcase, duration: 4.5 });
         cardLabels.push(`回答 ${answerIndex + 1} (配图)`);
-        if (enLayout.items.length || vocabLayout.rows.length) {
+        const fittedEn = buildFittedEn();
+        const fittedZh = buildFittedZh();
+        if (fittedEn.items.length || vocabLayout.rows.length) {
           const enChars = Array.from(answer.en || '').length;
           const enDur = Math.min(7.5, Math.max(4.5, Number((4.2 + enChars / 110).toFixed(2))));
-          plan.push({ type: 'en', answer, answerIndex, enLayout, vocabLayout, duration: enDur });
+          plan.push({ type: 'en', answer, answerIndex, enLayout: fittedEn, vocabLayout, duration: enDur });
           cardLabels.push(`回答 ${answerIndex + 1} (EN)`);
         }
-        if (zhLayout.items.length) {
+        if (fittedZh.items.length) {
           const zhChars = Array.from(answer.zh || '').length;
           const zhDur = Math.min(7.5, Math.max(4.5, Number((4.2 + zhChars / 70).toFixed(2))));
-          plan.push({ type: 'zh', answer, answerIndex, zhLayout, duration: zhDur });
+          plan.push({ type: 'zh', answer, answerIndex, zhLayout: fittedZh, duration: zhDur });
           cardLabels.push(`回答 ${answerIndex + 1} (ZH)`);
         }
       });
@@ -1666,11 +1704,12 @@
               y += drawnH + 24;
             }
             if (item.enLayout?.items.length) {
+              const enSize = item.enLayout.fontSize || 36;
               context.fillStyle = preset.accent;
               fillRoundedRect(context, 112, y + 6, 4, Math.max(24, item.enLayout.height - 16), 2);
-              setFont(context, 36);
+              setFont(context, enSize);
               for (const row of item.enLayout.items) {
-                drawDeckRuns(context, row.runs, 138, y + row.yOffset, 36, preset.innerInk, preset.innerHlBg, preset.innerHlInk, preset.innerDarkHl);
+                drawDeckRuns(context, row.runs, 138, y + row.yOffset, enSize, preset.innerInk, preset.innerHlBg, preset.innerHlInk, preset.innerDarkHl);
               }
               y += item.enLayout.height;
             }
@@ -1680,14 +1719,16 @@
               y += 44;
             }
             if (item.zhLayout?.items.length) {
-              setFont(context, 42);
+              const zhSize = item.zhLayout.fontSize || 42;
+              setFont(context, zhSize);
               for (const row of item.zhLayout.items) {
-                drawDeckRuns(context, row.runs, 112, y + row.yOffset, 42, preset.innerInk, preset.innerHlBg, preset.innerHlInk, preset.innerDarkHl);
+                drawDeckRuns(context, row.runs, 112, y + row.yOffset, zhSize, preset.innerInk, preset.innerHlBg, preset.innerHlInk, preset.innerDarkHl);
               }
               y += item.zhLayout.height;
             }
             if (item.vocabLayout?.rows.length) {
-              const vocabY = item.type === 'en' ? Math.max(y + 24, 1272 - item.vocabLayout.height) : y + 24;
+              const rawVocabY = item.type === 'en' ? Math.max(y + 22, 1264 - item.vocabLayout.height) : y + 24;
+              const vocabY = Math.min(rawVocabY, 1264 - item.vocabLayout.height);
               drawVocabBox(context, item.vocabLayout, preset, 112, vocabY, cardInnerW);
             }
             if (item.type === 'en') {
