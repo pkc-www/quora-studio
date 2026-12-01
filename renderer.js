@@ -12,10 +12,72 @@
   const BODY_HEIGHT = 1050;
   const LINE_HEIGHT = 94;
   const INITIAL_SPACE = 110;
-  const BACKGROUND = '#111827';
+  const FADE_HEIGHT = 44;
+  const PROGRESS_HEIGHT = 4;
+  const THEMES = {
+    night: {
+      bg: '#111827',
+      accent: '#d6bd85',
+      label: '#b9ad92',
+      title: '#e8d7b0',
+      body: '#f4f1e8',
+      footer: '#8e98aa',
+      hlBg: 'rgba(214,189,133,0.19)',
+      hlText: '#fde68a',
+      glowA: 'rgba(214, 189, 133, 0.11)',
+      glowB: 'rgba(148, 163, 184, 0.08)'
+    },
+    paper: {
+      bg: '#f6f3eb',
+      accent: '#8c6d3f',
+      label: '#7a6f5d',
+      title: '#23312d',
+      body: '#2b3632',
+      footer: '#6e7773',
+      hlBg: 'rgba(245,158,11,0.27)',
+      hlText: '#9a3412',
+      glowA: 'rgba(217, 119, 6, 0.09)',
+      glowB: 'rgba(140, 109, 63, 0.07)'
+    },
+    obsidian: {
+      bg: '#09090b',
+      accent: '#a3edcf',
+      label: '#8b95a5',
+      title: '#ffffff',
+      body: '#e5e7eb',
+      footer: '#71717a',
+      hlBg: 'rgba(163,237,207,0.18)',
+      hlText: '#fde047',
+      glowA: 'rgba(163, 237, 207, 0.10)',
+      glowB: 'rgba(113, 113, 122, 0.08)'
+    }
+  };
+  const FONT_SIZES = {
+    small: 0.88,
+    medium: 1.0,
+    large: 1.15
+  };
+  const KINSOKU_NO_START = new Set('，。！？；：、）》】”’」』〉》…—,.!?;:)]}');
+  const KINSOKU_NO_END = new Set('（《【“‘「『〈([{');
   const FONT_STACK = '"Quora CJK", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif';
   const musicUrl = new URL('assets/music.aac', document.currentScript.src);
   const nextTask = () => new Promise(resolve => setTimeout(resolve, 0));
+
+  function resolveTheme(name) {
+    return THEMES[name] || THEMES.night;
+  }
+
+  function resolveFontScale(name) {
+    return FONT_SIZES[name] || FONT_SIZES.medium;
+  }
+
+  function hexToRgba(hex, alpha) {
+    const clean = hex.replace('#', '');
+    const r = parseInt(clean.slice(0, 2), 16);
+    const g = parseInt(clean.slice(2, 4), 16);
+    const b = parseInt(clean.slice(4, 6), 16);
+    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+  }
 
   function canvas(width, height) {
     const surface = document.createElement('canvas');
@@ -30,24 +92,176 @@
     context.font = `${size}px ${FONT_STACK}`;
   }
 
-  function wrap(context, text) {
+  function parseInlineSpans(line) {
+    const segments = [];
+    const regex = /\*\*([^*\n]+)\*\*/g;
+    let lastIndex = 0;
+    let match;
+    while ((match = regex.exec(line)) !== null) {
+      if (match.index > lastIndex) {
+        segments.push({ text: line.slice(lastIndex, match.index), highlight: false });
+      }
+      segments.push({ text: match[1], highlight: true });
+      lastIndex = regex.lastIndex;
+    }
+    if (lastIndex < line.length) {
+      segments.push({ text: line.slice(lastIndex), highlight: false });
+    }
+    return segments;
+  }
+
+  function toHighlightRuns(text, hlMask) {
+    const runs = [];
+    for (let i = 0; i < text.length; ) {
+      const highlight = Boolean(hlMask[i]);
+      let j = i + 1;
+      while (j < text.length && Boolean(hlMask[j]) === highlight) j++;
+      runs.push({ text: text.slice(i, j), highlight });
+      i = j;
+    }
+    return runs;
+  }
+
+  function popTrailingOpening(text, hlMask) {
+    const chars = Array.from(text);
+    let carry = '';
+    const carryHl = [];
+    const maskCopy = hlMask.slice();
+    while (chars.length > 0 && KINSOKU_NO_END.has(chars[chars.length - 1])) {
+      const ch = chars.pop();
+      carry = ch + carry;
+      const unitLen = ch.length;
+      const sliced = maskCopy.splice(maskCopy.length - unitLen, unitLen);
+      carryHl.unshift(...sliced);
+    }
+    return [chars.join(''), maskCopy, carry, carryHl];
+  }
+
+  function trimTrailingSpaces(text, hlMask) {
+    let trimmed = text;
+    const mask = hlMask.slice();
+    while (trimmed.length > 0 && /\s$/u.test(trimmed)) {
+      trimmed = trimmed.slice(0, -1);
+      mask.pop();
+    }
+    return [trimmed, mask];
+  }
+
+  function wrapRuns(context, rawText, maxWidth = BODY_WIDTH, parseHighlights = true) {
+    let plain = '';
+    const hlMask = [];
+    if (parseHighlights) {
+      for (const seg of parseInlineSpans(rawText)) {
+        plain += seg.text;
+        for (let i = 0; i < seg.text.length; i++) hlMask.push(seg.highlight);
+      }
+    } else {
+      plain = rawText;
+      for (let i = 0; i < rawText.length; i++) hlMask.push(false);
+    }
+
+    const tokenStrings = plain.match(/[A-Za-z0-9]+(?:[',._-][A-Za-z0-9]+)*|./gu) || [];
+    const tokens = [];
+    let cursor = 0;
+    for (const tokenText of tokenStrings) {
+      tokens.push({ text: tokenText, hl: hlMask.slice(cursor, cursor + tokenText.length) });
+      cursor += tokenText.length;
+    }
+
+    const safeWidth = maxWidth + 45;
     const lines = [];
     let line = '';
-    for (const character of text) {
-      const candidate = line + character;
-      if (line && context.measureText(candidate).width > BODY_WIDTH) {
-        if ('，。！？；：、）》】,.!?;:'.includes(character)) {
-          line = candidate;
-        } else {
-          lines.push(line);
-          line = character;
-        }
-      } else {
+    let lineHl = [];
+
+    const flushLine = (text, mask) => {
+      if (text) lines.push(toHighlightRuns(text, mask));
+    };
+
+    const pushToken = ({ text: token, hl: tokenHl }) => {
+      if (!line && /^\s+$/u.test(token)) return;
+      const candidate = line + token;
+      if (!line || context.measureText(candidate).width <= maxWidth) {
         line = candidate;
+        lineHl.push(...tokenHl);
+        return;
       }
+      if (/^\s+$/u.test(token)) {
+        const [trimmed, trimmedHl] = trimTrailingSpaces(line, lineHl);
+        flushLine(trimmed, trimmedHl);
+        line = '';
+        lineHl = [];
+        return;
+      }
+      if (KINSOKU_NO_START.has(token) && context.measureText(candidate).width <= safeWidth) {
+        line = candidate;
+        lineHl.push(...tokenHl);
+        return;
+      }
+      const [prefix, prefixHl, carry, carryHl] = popTrailingOpening(line, lineHl);
+      const [trimmedPrefix, trimmedPrefixHl] = trimTrailingSpaces(prefix, prefixHl);
+      if (trimmedPrefix) {
+        flushLine(trimmedPrefix, trimmedPrefixHl);
+        line = carry;
+        lineHl = carryHl;
+      } else {
+        const [trimmedLine, trimmedLineHl] = trimTrailingSpaces(line, lineHl);
+        flushLine(trimmedLine, trimmedLineHl);
+        line = '';
+        lineHl = [];
+      }
+      const nextCandidate = line + token;
+      if (context.measureText(nextCandidate).width <= maxWidth) {
+        line = nextCandidate;
+        lineHl.push(...tokenHl);
+        return;
+      }
+      // Split an oversized single token (e.g. long URL) by character.
+      let pos = 0;
+      for (const ch of Array.from(token)) {
+        const chHl = tokenHl.slice(pos, pos + ch.length);
+        pos += ch.length;
+        const charCandidate = line + ch;
+        if (line && context.measureText(charCandidate).width > maxWidth) {
+          flushLine(line, lineHl);
+          line = ch;
+          lineHl = chHl;
+        } else {
+          line = charCandidate;
+          lineHl.push(...chHl);
+        }
+      }
+    };
+
+    for (const token of tokens) {
+      pushToken(token);
     }
-    if (line) lines.push(line);
+    const [finalLine, finalHl] = trimTrailingSpaces(line, lineHl);
+    flushLine(finalLine, finalHl);
     return lines;
+  }
+
+  function wrap(context, text, maxWidth = BODY_WIDTH) {
+    return wrapRuns(context, text, maxWidth, false).map(runs => runs.map(run => run.text).join(''));
+  }
+
+  function fillRoundedRect(context, x, y, width, height, radius) {
+    const r = Math.min(radius, width / 2, height / 2);
+    context.beginPath();
+    if (typeof context.roundRect === 'function') {
+      context.roundRect(x, y, width, height, r);
+    } else {
+      context.moveTo(x + r, y);
+      context.lineTo(x + width - r, y);
+      context.quadraticCurveTo(x + width, y, x + width, y + r);
+      context.lineTo(x + width, y + height - r);
+      context.quadraticCurveTo(x + width, y + height, x + width - r, y + height);
+      context.lineTo(x + r, y + height);
+      context.quadraticCurveTo(x, y + height, x, y + height - r);
+      context.lineTo(x, y + r);
+      context.quadraticCurveTo(x, y, x + r, y);
+      context.closePath();
+    }
+    context.fill();
   }
 
   function ellipsize(context, text) {
@@ -78,13 +292,19 @@
   }
 
   function createLayout(context, spec) {
-    context.fillStyle = BACKGROUND;
+    const theme = resolveTheme(spec.theme);
+    const fontScale = resolveFontScale(spec.fontSize);
+    const bodyFontSize = Math.round(54 * fontScale);
+    const lineHeight = Math.round(LINE_HEIGHT * fontScale);
+    const paragraphGapSize = Math.round(36 * fontScale);
+
+    context.fillStyle = theme.bg;
     context.fillRect(0, 0, WIDTH, HEIGHT);
     const host = sourceHost(spec.url);
-    context.fillStyle = '#d6bd85';
+    context.fillStyle = theme.accent;
     context.fillRect(LEFT, 85, 75, 6);
     setFont(context, 26);
-    context.fillStyle = '#b9ad92';
+    context.fillStyle = theme.label;
     context.fillText(host === 'Quora' ? 'QUORA · 中文阅读' : '文字阅读', LEFT, 110);
     const title = spec.title.trim().replace(/\s+/gu, ' ');
     let titleLines;
@@ -96,11 +316,11 @@
     if (titleLines.length > 3) {
       titleLines = [...titleLines.slice(0, 2), ellipsize(context, titleLines.slice(2).join(''))];
     }
-    context.fillStyle = '#e8d7b0';
+    context.fillStyle = theme.title;
     titleLines.forEach((line, index) => context.fillText(line, LEFT, 177 + index * 88));
     const credits = [spec.kind, host && `来源：${host}`, spec.author && `作者：${spec.author}`];
     setFont(context, 26);
-    context.fillStyle = '#8e98aa';
+    context.fillStyle = theme.footer;
     credits.filter(Boolean).forEach((line, index) => {
       context.fillText(ellipsize(context, line.replace(/\s+/gu, ' ')), LEFT, 1585 + index * 42);
     });
@@ -108,51 +328,125 @@
     const rows = [];
     let offset = 0;
     let paragraphGap = false;
-    setFont(context, 54);
+    setFont(context, bodyFontSize);
     for (const rawLine of spec.text.split(/\r\n|\r|\n/u)) {
       const line = rawLine.trim();
       if (!line) {
         paragraphGap = rows.length > 0;
         continue;
       }
-      if (paragraphGap) offset += 36;
+      if (paragraphGap) offset += paragraphGapSize;
       paragraphGap = false;
-      for (const text of wrap(context, line)) {
-        rows.push({ text, offset });
-        offset += LINE_HEIGHT;
+      for (const runs of wrapRuns(context, line, BODY_WIDTH, true)) {
+        rows.push({ runs, offset });
+        offset += lineHeight;
       }
     }
     return {
+      theme,
+      bgMode: spec.bgMode === 'dynamic' ? 'dynamic' : 'solid',
+      bodyFontSize,
+      lineHeight,
       rows,
       travel: Math.max(100, offset - Math.floor(BODY_HEIGHT * 0.55) + INITIAL_SPACE)
     };
   }
 
-  function createPainter(context, { rows, travel }, frameCount) {
+  function drawBreathingGlow(context, theme, frame) {
+    const t = frame / FPS;
+    const x1 = LEFT + BODY_WIDTH * (0.35 + 0.14 * Math.sin(t * 0.45));
+    const y1 = BODY_TOP + BODY_HEIGHT * (0.32 + 0.11 * Math.cos(t * 0.35));
+    const r1 = BODY_WIDTH * (0.58 + 0.06 * Math.sin(t * 0.7));
+    const grad1 = context.createRadialGradient(x1, y1, 0, x1, y1, r1);
+    grad1.addColorStop(0, theme.glowA);
+    grad1.addColorStop(1, hexToRgba(theme.bg, 0));
+    context.fillStyle = grad1;
+    context.fillRect(LEFT - 12, BODY_TOP, BODY_WIDTH + 72, BODY_HEIGHT);
+
+    const x2 = LEFT + BODY_WIDTH * (0.68 + 0.11 * Math.cos(t * 0.4));
+    const y2 = BODY_TOP + BODY_HEIGHT * (0.68 + 0.11 * Math.sin(t * 0.5));
+    const r2 = BODY_WIDTH * (0.52 + 0.05 * Math.cos(t * 0.6));
+    const grad2 = context.createRadialGradient(x2, y2, 0, x2, y2, r2);
+    grad2.addColorStop(0, theme.glowB);
+    grad2.addColorStop(1, hexToRgba(theme.bg, 0));
+    context.fillStyle = grad2;
+    context.fillRect(LEFT - 12, BODY_TOP, BODY_WIDTH + 72, BODY_HEIGHT);
+  }
+
+  function createPainter(context, { theme, bgMode, bodyFontSize, lineHeight, rows, travel }, frameCount) {
     context.save();
     context.beginPath();
-    context.rect(LEFT, BODY_TOP, BODY_WIDTH + 60, BODY_HEIGHT);
+    context.rect(LEFT - 12, BODY_TOP, BODY_WIDTH + 72, BODY_HEIGHT);
     context.clip();
-    setFont(context, 54);
+    setFont(context, bodyFontSize);
+
+    const bgTransparent = hexToRgba(theme.bg, 0);
+    const topFade = context.createLinearGradient(0, BODY_TOP, 0, BODY_TOP + FADE_HEIGHT);
+    topFade.addColorStop(0, theme.bg);
+    topFade.addColorStop(1, bgTransparent);
+
+    const bottomFadeTop = BODY_TOP + BODY_HEIGHT - FADE_HEIGHT;
+    const bottomFade = context.createLinearGradient(0, bottomFadeTop, 0, BODY_TOP + BODY_HEIGHT);
+    bottomFade.addColorStop(0, bgTransparent);
+    bottomFade.addColorStop(1, theme.bg);
+
+    const capsuleHeight = Math.round(bodyFontSize * 1.16);
+    const capsuleRadius = Math.round(bodyFontSize * 0.22);
 
     let firstRow = 0;
     let previousPosition;
+    let previousProgressWidth;
     return frame => {
       // Hold the opening for two seconds and the last paragraph for three.
       const fraction = Math.min(1, Math.max(0, (frame - FPS * 2) / (frameCount - FPS * 5)));
       const position = Math.round(travel * fraction) - INITIAL_SPACE;
-      if (position === previousPosition) return;
+      const progressWidth = Math.round(BODY_WIDTH * fraction);
+      if (bgMode !== 'dynamic' && position === previousPosition && progressWidth === previousProgressWidth) return;
       previousPosition = position;
-      context.fillStyle = BACKGROUND;
-      context.fillRect(LEFT, BODY_TOP, BODY_WIDTH + 60, BODY_HEIGHT);
-      while (firstRow < rows.length && rows[firstRow].offset + LINE_HEIGHT <= position) {
+      previousProgressWidth = progressWidth;
+
+      context.fillStyle = theme.bg;
+      context.fillRect(LEFT - 12, BODY_TOP, BODY_WIDTH + 72, BODY_HEIGHT);
+      if (bgMode === 'dynamic') drawBreathingGlow(context, theme, frame);
+
+      while (firstRow < rows.length && rows[firstRow].offset + lineHeight <= position) {
         firstRow++;
       }
-      context.fillStyle = '#f4f1e8';
       for (let index = firstRow; index < rows.length; index++) {
         const row = rows[index];
         if (row.offset >= position + BODY_HEIGHT) break;
-        context.fillText(row.text, LEFT, BODY_TOP + row.offset - position);
+        const y = BODY_TOP + row.offset - position;
+        let x = LEFT;
+        for (const run of row.runs) {
+          const runWidth = context.measureText(run.text).width;
+          if (run.highlight) {
+            context.fillStyle = theme.hlBg;
+            fillRoundedRect(context, x - 5, y - 3, runWidth + 10, capsuleHeight, capsuleRadius);
+            context.fillStyle = theme.hlText;
+          } else {
+            context.fillStyle = theme.body;
+          }
+          context.fillText(run.text, x, y);
+          x += runWidth;
+        }
+      }
+
+      // Top and bottom viewport fade masks so scrolling lines enter and exit softly.
+      context.fillStyle = topFade;
+      context.fillRect(LEFT - 12, BODY_TOP, BODY_WIDTH + 72, FADE_HEIGHT);
+      context.fillStyle = bottomFade;
+      context.fillRect(LEFT - 12, bottomFadeTop, BODY_WIDTH + 72, FADE_HEIGHT);
+
+      // Subtle bottom reading progress bar.
+      const barY = BODY_TOP + BODY_HEIGHT - PROGRESS_HEIGHT;
+      context.save();
+      context.globalAlpha = 0.22;
+      context.fillStyle = theme.footer;
+      context.fillRect(LEFT, barY, BODY_WIDTH, PROGRESS_HEIGHT);
+      context.restore();
+      if (progressWidth > 0) {
+        context.fillStyle = theme.accent;
+        context.fillRect(LEFT, barY, progressWidth, PROGRESS_HEIGHT);
       }
     };
   }
@@ -217,6 +511,115 @@
     return frames;
   }
 
+  const AAC_CONFIG = {
+    codec: 'mp4a.40.2',
+    sampleRate: SAMPLE_RATE,
+    numberOfChannels: 2,
+    bitrate: 128000,
+    aac: { format: 'aac' }
+  };
+
+  async function supportsAacEncoder() {
+    return Boolean(
+      globalThis.AudioEncoder &&
+      globalThis.AudioData &&
+      (await AudioEncoder.isConfigSupported(AAC_CONFIG).catch(() => ({ supported: false }))).supported
+    );
+  }
+
+  async function decodeAudioBuffer(arrayBuffer, decodeError, emptyError) {
+    let decoded;
+    try {
+      const decoder = new OfflineAudioContext(2, 1, SAMPLE_RATE);
+      decoded = await decoder.decodeAudioData(arrayBuffer);
+    } catch {
+      throw new Error(decodeError);
+    }
+    if (decoded.length < 1) throw new Error(emptyError);
+    return decoded;
+  }
+
+  async function encodePcmToAac(decoded, seconds, encodeError, options = {}) {
+    const startSeconds = Number.isFinite(options.startSeconds) && options.startSeconds > 0 ? options.startSeconds : 0;
+    const volume = Number.isFinite(options.volume) && options.volume >= 0.1 && options.volume <= 1.0 ? options.volume : 0.6;
+    const rawStartSample = startSeconds > 0 ? Math.floor(startSeconds * SAMPLE_RATE) : 0;
+    const startSample = rawStartSample < decoded.length ? rawStartSample : 0;
+
+    const left = decoded.getChannelData(0);
+    const right = decoded.getChannelData(Math.min(1, decoded.numberOfChannels - 1));
+    const chunks = [];
+    const expectedFrames = Math.floor(seconds * SAMPLE_RATE / AAC_SAMPLES);
+    const sampleCount = expectedFrames * AAC_SAMPLES;
+    let encodingError;
+    let outputIndex = 0;
+    const encoder = new AudioEncoder({
+      output(chunk, metadata) {
+        // AAC encoders may emit priming or padding packets. Keep a contiguous
+        // zero-based timeline and cap output to the requested frame count.
+        if (outputIndex >= expectedFrames) return;
+        const data = new Uint8Array(chunk.byteLength);
+        chunk.copyTo(data);
+        const timestamp = audioTimestamp(outputIndex * AAC_SAMPLES);
+        const duration = audioTimestamp((outputIndex + 1) * AAC_SAMPLES) - timestamp;
+        chunks.push({ data, timestamp, duration, metadata });
+        outputIndex++;
+      },
+      error(error) {
+        encodingError = error;
+      }
+    });
+    const blockSize = 8192;
+    try {
+      encoder.configure(AAC_CONFIG);
+      for (let offset = 0; offset < sampleCount; offset += blockSize) {
+        while (encoder.encodeQueueSize >= 4 && !encodingError) await nextTask();
+        if (encodingError) throw encodingError;
+        const count = Math.min(blockSize, sampleCount - offset);
+        const samples = new Float32Array(count * 2);
+        for (let index = 0; index < count; index++) {
+          const outputSample = offset + index;
+          const inputSample = (startSample + outputSample) % decoded.length;
+          const fade = Math.min(1, outputSample / SAMPLE_RATE,
+            (sampleCount - outputSample - 1) / (SAMPLE_RATE * 2));
+          samples[index] = left[inputSample] * fade * volume;
+          samples[count + index] = right[inputSample] * fade * volume;
+        }
+        const block = new AudioData({
+          format: 'f32-planar',
+          sampleRate: SAMPLE_RATE,
+          numberOfFrames: count,
+          numberOfChannels: 2,
+          timestamp: audioTimestamp(offset),
+          data: samples
+        });
+        try {
+          encoder.encode(block);
+        } finally {
+          block.close();
+        }
+      }
+      await encoder.flush();
+      if (encodingError) throw encodingError;
+      if (chunks.length === 0) throw new Error('AAC 输出长度异常。');
+    } catch (error) {
+      throw new Error(encodeError, { cause: error });
+    } finally {
+      if (encoder.state !== 'closed') encoder.close();
+    }
+    let index = 0;
+    return {
+      channels: 2,
+      write(muxer, through) {
+        while (index < chunks.length && chunks[index].timestamp <= through) {
+          const { data, timestamp, duration, metadata } = chunks[index];
+          muxer.addAudioChunkRaw(data, 'key', timestamp, duration, metadata);
+          chunks[index] = null;
+          index++;
+        }
+      }
+    };
+  }
+
   async function builtinAudio(seconds) {
     let response;
     try {
@@ -225,7 +628,18 @@
       throw new Error('无法载入内置音乐，请重新打开页面或选择无音乐。');
     }
     if (!response.ok) throw new Error('无法载入内置音乐，请重新打开页面或选择无音乐。');
-    const frames = readAdts(new Uint8Array(await response.arrayBuffer()));
+    const buffer = await response.arrayBuffer();
+
+    if (await supportsAacEncoder()) {
+      const decoded = await decodeAudioBuffer(
+        buffer,
+        '无法解码内置音乐，请重新打开页面或选择无音乐。',
+        '内置音乐没有可用音频。'
+      );
+      return encodePcmToAac(decoded, seconds, '内置音乐的 AAC 编码失败。');
+    }
+
+    const frames = readAdts(new Uint8Array(buffer));
     const frameCount = Math.floor(seconds * SAMPLE_RATE / AAC_SAMPLES);
     const metadata = {
       decoderConfig: {
@@ -252,100 +666,24 @@
     };
   }
 
-  async function uploadAudio(file, seconds) {
+  async function uploadAudio(file, seconds, spec = {}) {
     if (!file) throw new Error('请先选择背景音乐文件。');
-    const config = {
-      codec: 'mp4a.40.2',
-      sampleRate: SAMPLE_RATE,
-      numberOfChannels: 2,
-      bitrate: 128000,
-      aac: { format: 'aac' }
-    };
-    if (!(globalThis.AudioEncoder && globalThis.AudioData &&
-        (await AudioEncoder.isConfigSupported(config).catch(() => ({ supported: false }))).supported)) {
+    if (!(await supportsAacEncoder())) {
       throw new Error('当前浏览器不支持上传音乐所需的 AAC 编码。请选择内置音乐或无音乐，或者更换支持 AAC 编码的浏览器。');
     }
-
-    let decoded;
-    try {
-      const decoder = new OfflineAudioContext(2, 1, SAMPLE_RATE);
-      decoded = await decoder.decodeAudioData(await file.arrayBuffer());
-    } catch {
-      throw new Error('无法解码上传的音乐，请选择浏览器支持的 MP3、WAV 或 M4A 文件。');
-    }
-    if (decoded.length < 1) throw new Error('上传的音乐没有可用音频。');
-    const left = decoded.getChannelData(0);
-    const right = decoded.getChannelData(Math.min(1, decoded.numberOfChannels - 1));
-    const chunks = [];
-    const sampleCount = Math.floor(seconds * SAMPLE_RATE / AAC_SAMPLES) * AAC_SAMPLES;
-    let encodingError;
-    let outputIndex = 0;
-    const encoder = new AudioEncoder({
-      output(chunk, metadata) {
-        // AAC encoders may emit a priming or padding packet. Use a contiguous
-        // timeline beginning at zero and keep just the requested sample count.
-        if (outputIndex * AAC_SAMPLES >= sampleCount) return;
-        const data = new Uint8Array(chunk.byteLength);
-        chunk.copyTo(data);
-        const timestamp = audioTimestamp(outputIndex * AAC_SAMPLES);
-        const duration = audioTimestamp((outputIndex + 1) * AAC_SAMPLES) - timestamp;
-        chunks.push({ data, timestamp, duration, metadata });
-        outputIndex++;
-      },
-      error(error) {
-        encodingError = error;
-      }
+    const decoded = await decodeAudioBuffer(
+      await file.arrayBuffer(),
+      '无法解码上传的音乐，请选择浏览器支持的 MP3、WAV、M4A 或 MP4/MOV 文件。',
+      '上传的音乐没有可用音频。'
+    );
+    const musicStart = Number.isFinite(spec.musicStart) && spec.musicStart >= 0 ? spec.musicStart : 0;
+    const musicVolume = Number.isFinite(spec.musicVolume) && spec.musicVolume >= 0.1 && spec.musicVolume <= 1.0
+      ? spec.musicVolume
+      : 0.65;
+    return encodePcmToAac(decoded, seconds, '上传音乐的 AAC 编码失败。', {
+      startSeconds: musicStart,
+      volume: musicVolume
     });
-    const blockSize = 8192;
-    try {
-      encoder.configure(config);
-      for (let offset = 0; offset < sampleCount; offset += blockSize) {
-        while (encoder.encodeQueueSize >= 4 && !encodingError) await nextTask();
-        if (encodingError) throw encodingError;
-        const count = Math.min(blockSize, sampleCount - offset);
-        const samples = new Float32Array(count * 2);
-        for (let index = 0; index < count; index++) {
-          const outputSample = offset + index;
-          const inputSample = outputSample % decoded.length;
-          const fade = Math.min(1, outputSample / SAMPLE_RATE,
-            (sampleCount - outputSample - 1) / (SAMPLE_RATE * 2));
-          samples[index] = left[inputSample] * fade * 0.6;
-          samples[count + index] = right[inputSample] * fade * 0.6;
-        }
-        const block = new AudioData({
-          format: 'f32-planar',
-          sampleRate: SAMPLE_RATE,
-          numberOfFrames: count,
-          numberOfChannels: 2,
-          timestamp: audioTimestamp(offset),
-          data: samples
-        });
-        try {
-          encoder.encode(block);
-        } finally {
-          block.close();
-        }
-      }
-      await encoder.flush();
-      if (encodingError) throw encodingError;
-      if (chunks.length !== sampleCount / AAC_SAMPLES) throw new Error('AAC 输出长度异常。');
-    } catch (error) {
-      throw new Error('上传音乐的 AAC 编码失败。', { cause: error });
-    } finally {
-      if (encoder.state !== 'closed') encoder.close();
-    }
-    let index = 0;
-    return {
-      channels: 2,
-      write(muxer, through) {
-        while (index < chunks.length && chunks[index].timestamp <= through) {
-          const { data, timestamp, duration, metadata } = chunks[index];
-          muxer.addAudioChunkRaw(data, 'key', timestamp, duration, metadata);
-          chunks[index] = null;
-          index++;
-        }
-      }
-    };
   }
 
   async function render(spec, onProgress = () => {}) {
@@ -357,16 +695,18 @@
 
     onProgress(0);
     const config = await videoConfig();
+    const fontScale = resolveFontScale(spec.fontSize);
+    const bodyFontSize = Math.round(54 * fontScale);
     const fontSample = Array.from(new Set(Array.from(
       `中文文字阅读来源作者${spec.title}${spec.text}${spec.author || ''}${spec.kind || ''}`
     ))).join('');
     // Request the matching same-origin subset faces before drawing any frames.
-    await document.fonts.load('54px "Quora CJK"', fontSample);
+    await document.fonts.load(`${bodyFontSize}px "Quora CJK"`, fontSample);
     onProgress(4);
 
     let audio;
     if (spec.music === 'builtin') audio = await builtinAudio(seconds);
-    if (spec.music === 'upload') audio = await uploadAudio(spec.audioFile, seconds);
+    if (spec.music === 'upload') audio = await uploadAudio(spec.audioFile, seconds, spec);
     onProgress(10);
 
     const { Muxer, ArrayBufferTarget } = window.Mp4Muxer;
@@ -375,7 +715,7 @@
       target,
       video: { codec: 'avc', width: WIDTH, height: HEIGHT, frameRate: FPS },
       ...(audio && { audio: { codec: 'aac', sampleRate: SAMPLE_RATE, numberOfChannels: audio.channels } }),
-      fastStart: false
+      fastStart: 'in-memory'
     });
 
     const [surface, context] = canvas(WIDTH, HEIGHT);

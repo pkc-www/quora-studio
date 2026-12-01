@@ -1,6 +1,6 @@
 @font-face {
   font-family: "Quora CJK";
-  src: url("./NotoSansSC-Regular.otf") format("opentype");
+  src: local("Noto Sans CJK SC"), local("Source Han Sans SC"), local("PingFang SC"), local("Microsoft YaHei"), url("./NotoSansSC-Regular.otf") format("opentype");
   font-weight: 400;
   font-style: normal;
   font-display: swap;

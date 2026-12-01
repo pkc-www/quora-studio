@@ -6,6 +6,16 @@ const path = require('node:path');
 const { parseArgs } = require('node:util');
 
 const studioUrl = 'https://pkc-www.github.io/quora-studio/';
+const mimeTypes = {
+  '.mp3': 'audio/mpeg',
+  '.wav': 'audio/wav',
+  '.m4a': 'audio/mp4',
+  '.aac': 'audio/aac',
+  '.ogg': 'audio/ogg',
+  '.flac': 'audio/flac',
+  '.mp4': 'video/mp4',
+  '.mov': 'video/quicktime',
+};
 const assets = {
   video: 'final.mp4',
   cover: 'cover.png',
@@ -25,6 +35,7 @@ async function downloadAsset(page, output, field, filename, timeout) {
       document.body.append(link);
       link.click();
       link.remove();
+      setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
     }, { field, filename }),
   ]);
 
@@ -39,13 +50,14 @@ async function main() {
     options: {
       help: { type: 'boolean', short: 'h' },
       url: { type: 'string', default: studioUrl },
+      music: { type: 'string' },
       channel: { type: 'string' },
       chrome: { type: 'string' },
       timeout: { type: 'string', default: '600000' },
     },
   });
   if (values.help || positionals.length < 1 || positionals.length > 2) {
-    console.log('node tools/generate.cjs INPUT.json [OUTPUT] [--url URL] [--channel chrome | --chrome PATH] [--timeout MS]');
+    console.log('node tools/generate.cjs INPUT.json [OUTPUT] [--url URL] [--music AUDIO_FILE] [--channel chrome | --chrome PATH] [--timeout MS]');
     if (!values.help) process.exitCode = 1;
     return;
   }
@@ -59,6 +71,18 @@ async function main() {
 
   const [inputFile, outputDir = 'output'] = positionals;
   const input = JSON.parse((await fs.readFile(inputFile, 'utf8')).replace(/^\uFEFF/, ''));
+  let musicPayload = null;
+  if (values.music) {
+    const musicPath = path.resolve(values.music);
+    const audioBytes = await fs.readFile(musicPath);
+    if (audioBytes.length === 0) throw new Error(`音乐文件为空：${values.music}`);
+    const ext = path.extname(musicPath).toLowerCase();
+    musicPayload = {
+      name: path.basename(musicPath),
+      type: mimeTypes[ext] || 'application/octet-stream',
+      base64: audioBytes.toString('base64'),
+    };
+  }
   let chromium;
   try {
     ({ chromium } = require('playwright'));
@@ -83,7 +107,14 @@ async function main() {
       console.error(`生成进度 ${percent}%`);
     });
 
-    const seconds = await page.evaluate(async ({ input, timeout }) => {
+    const seconds = await page.evaluate(async ({ input, musicPayload, timeout }) => {
+      if (musicPayload) {
+        const binary = atob(musicPayload.base64);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+        input.audioFile = new File([bytes], musicPayload.name, { type: musicPayload.type });
+        input.music = 'upload';
+      }
       let timer;
       try {
         let reported = -1;
@@ -114,7 +145,7 @@ async function main() {
       } finally {
         clearTimeout(timer);
       }
-    }, { input, timeout });
+    }, { input, musicPayload, timeout });
 
     const destination = path.resolve(outputDir);
     await fs.mkdir(destination, { recursive: true });

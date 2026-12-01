@@ -4,6 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Quora Studio · 中文滚动视频工作台</title>
+  <meta name="ai-instructions" content="Quora Studio 短视频爆款规范：1) 文案类型优先选 爆款二创改写 或 神回复卡点；2) 背景质感选 动态呼吸光影 (dynamic)，主题选 深色夜读 (night)；3) 正文用成对 **文字** 标出 2–4 处高能金句（每处 8–22 汉字：首段3秒冲突钩子/中段反转/尾声金句），严禁整段全标、跨换行或碎片词；4) 结尾抛二选一争议提问，禁说教。完整指南见 ./guide.html、./AGENT_GUIDE.md 与 ./llms.txt。">
+  <link rel="alternate" type="text/markdown" href="./AGENT_GUIDE.md" title="AI Bot Guide">
+  <link rel="alternate" type="text/plain" href="./llms.txt" title="LLMs Guide">
   <link rel="stylesheet" href="./assets/font.css">
   <link rel="stylesheet" href="./style.css">
   <script src="./vendor/jszip.min.js" defer></script>
@@ -14,13 +17,36 @@
 <body>
   <header class="site-header">
     <a class="brand" href="./"><span class="brand-mark" aria-hidden="true">Q</span><span>Quora Studio<small>中文滚动视频</small></span></a>
-    <a href="./AGENT_GUIDE.md">Bot 接入说明 ↗</a>
+    <nav class="header-links" aria-label="文档入口">
+      <a href="./guide.html">Bot 接入说明 ↗</a>
+      <a class="subtle-link" href="./AGENT_GUIDE.md">Markdown</a>
+      <a class="subtle-link" href="./llms.txt">llms.txt</a>
+    </nav>
   </header>
   <main>
     <div class="intro">
       <h1>中文滚动视频工作台</h1>
       <p>粘贴中文文案，在浏览器内生成竖屏 MP4、封面和发布素材。</p>
     </div>
+    <section id="bot-guide" class="bot-guide" aria-label="AI / Muse Bot 写法速查">
+      <div class="bot-guide-head">
+        <strong>AI / Muse Bot 爆款写法速查</strong>
+        <div class="bot-guide-links">
+          <a href="./guide.html">完整网页指南 ↗</a>
+          <a href="./AGENT_GUIDE.md">Markdown</a>
+          <a href="./llms.txt">llms.txt</a>
+        </div>
+      </div>
+      <ol class="bot-guide-list">
+        <li><strong>推荐参数</strong>：文案类型选 <code>爆款二创改写</code> 或 <code>神回复卡点</code>；背景质感选 <code>动态呼吸光影 (dynamic)</code>；主题选 <code>深色夜读 (night)</code>；配乐可上传自定义音乐/MP4 音轨或选内置轻音乐。</li>
+        <li><strong>爆款叙事结构</strong>：首句 ≤28 字黄金 3 秒冲突/结果钩子 → 第一人称口语短句（每段 1–2 句、15–45 字，空行分段）→ 结尾二选一争议提问（禁用“某某回忆/这提醒我们”）。</li>
+        <li><strong><code>**金句荧光高亮**</code> 规则</strong>：正文必须用成对 <code>**文字**</code> 标出 2–4 处（每处严格 8–22 字：首段钩子 / 中段反转 / 尾声金句），严禁整段全标、严禁跨换行、严禁零碎标 2–4 字；渲染时会自动去星号并绘制圆角荧光胶囊高亮。</li>
+      </ol>
+      <div class="bot-guide-actions">
+        <button type="button" class="button" id="copy-bot-prompt">一键复制给 Muse Bot 的提示词</button>
+        <span id="copy-bot-status" role="status" aria-live="polite"></span>
+      </div>
+    </section>
     <div class="workspace">
       <section class="editor" aria-label="文案与导出设置">
         <form id="studio-form">
@@ -31,20 +57,48 @@
               <label for="copy">中文文案</label>
               <button class="text-button" id="sample" type="button">填入示例</button>
             </div>
-            <textarea id="copy" rows="12" required placeholder="粘贴准备发布的中文文案，用空行分段。"></textarea>
+            <textarea id="copy" rows="12" required placeholder="粘贴准备发布的中文文案，用空行分段，**文字** 可荧光高亮金句。"></textarea>
+            <div class="copy-hint">用 <code>**文字**</code> 标出 2–4 处高能金句（每处 8–22 字，禁整段全标或跨行），导出视频将自动绘制荧光胶囊高亮</div>
             <div class="copy-meta"><span id="count">0 / 5000 字</span><span id="estimate"></span></div>
             <div class="options">
-              <div><label for="music">背景音乐</label><select id="music"><option value="builtin">内置轻音乐</option><option value="none">无音乐</option><option value="upload">使用自己的音乐</option></select></div>
+              <div><label for="music">背景音乐</label><select id="music"><option value="upload">使用自己的音乐（推荐）</option><option value="builtin" selected>内置轻音乐</option><option value="none">无音乐（静音）</option></select></div>
               <div><label for="duration">视频时长（秒）</label><input id="duration" type="number" min="15" max="180" step="1" placeholder="留空自动估算"></div>
             </div>
+            <div class="options">
+              <div><label for="theme">排版主题</label><select id="theme"><option value="night">深色夜读</option><option value="paper">暖纸墨字</option><option value="obsidian">极简纯黑</option></select></div>
+              <div><label for="font-size">正文字号</label><select id="font-size"><option value="small">小号</option><option value="medium" selected>标准</option><option value="large">大号</option></select></div>
+            </div>
+            <div class="options">
+              <div><label for="bg-mode">背景质感</label><select id="bg-mode"><option value="solid">纯净纯色</option><option value="dynamic">动态呼吸光影</option></select></div>
+            </div>
             <div id="upload-row" hidden>
-              <label for="music-file">上传音乐（最多 100 MB）</label>
-              <input id="music-file" type="file" accept="audio/*,.mp3,.wav,.m4a">
+              <label for="music-file">上传音乐或视频提取音轨（最多 100 MB）</label>
+              <input id="music-file" type="file" accept="audio/*,video/mp4,video/quicktime,.mp3,.wav,.m4a,.aac,.ogg,.flac,.mp4,.mov">
+              <p class="field-hint">支持 MP3、WAV、M4A、AAC、OGG、FLAC，或直接选 MP4/MOV 视频提取音轨</p>
+              <audio id="music-preview" controls preload="metadata" hidden></audio>
+              <div class="options music-controls">
+                <div>
+                  <label for="music-start">音乐起始秒数</label>
+                  <div class="cue-row">
+                    <input id="music-start" type="number" min="0" max="3600" step="0.5" placeholder="0" value="0">
+                    <button type="button" class="button" id="music-use-current">从当前试听位置切入</button>
+                  </div>
+                </div>
+                <div>
+                  <label for="music-volume">背景音乐音量</label>
+                  <select id="music-volume">
+                    <option value="0.4">轻柔衬底 (0.40)</option>
+                    <option value="0.65" selected>均衡推荐 (0.65)</option>
+                    <option value="0.85">偏大 (0.85)</option>
+                    <option value="1">原音音量 (1.00)</option>
+                  </select>
+                </div>
+              </div>
             </div>
             <details id="source">
               <summary>来源与署名</summary>
               <label for="kind">文案类型</label>
-              <select id="kind"><option>中文摘要编译</option><option>全文翻译</option><option>原创</option></select>
+              <select id="kind"><option>爆款二创改写</option><option>神回复卡点</option><option>中文摘要编译</option><option>全文翻译</option><option>原创</option></select>
               <div class="options">
                 <div><label for="url">原文链接</label><input id="url" type="url" placeholder="https://www.quora.com/…"></div>
                 <div><label for="author">原作者</label><input id="author" placeholder="作者名字"></div>

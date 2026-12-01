@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bot 接入指南 · Quora Studio</title>
+  <meta name="ai-instructions" content="Quora Studio 短视频爆款规范：1) 文案类型优先选 爆款二创改写 或 神回复卡点；2) 背景质感选 动态呼吸光影 (dynamic)，主题选 深色夜读 (night)；3) 正文用成对 **文字** 标出 2–4 处高能金句（每处 8–22 汉字：首段3秒冲突钩子/中段反转/尾声金句），严禁整段全标、跨换行或碎片词；4) 结尾抛二选一争议提问，禁说教。">
+  <link rel="alternate" type="text/markdown" href="./AGENT_GUIDE.md" title="AI Bot Guide">
+  <link rel="alternate" type="text/plain" href="./llms.txt" title="LLMs Guide">
+  <link rel="stylesheet" href="./assets/font.css">
+  <link rel="stylesheet" href="./style.css">
+  <script src="./studio.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="./"><span class="brand-mark" aria-hidden="true">Q</span><span>Quora Studio<small>Bot 接入指南</small></span></a>
+    <nav class="header-links" aria-label="导航">
+      <a href="./">← 返回工作台</a>
+      <a class="subtle-link" href="./AGENT_GUIDE.md">Markdown</a>
+      <a class="subtle-link" href="./llms.txt">llms.txt</a>
+    </nav>
+  </header>
+  <main>
+    <div class="intro">
+      <h1>Quora Studio · AI / Muse Bot 爆款接入说明</h1>
+      <p>本页可直接被浏览器与网页爬虫/自动化 Bot 读取，无需本地磁盘权限。所有成片规范同时适用于在线 Pages 工作台与本地工作台。</p>
+    </div>
+
+    <section class="guide-card" aria-label="一键复制提示词">
+      <h2>1. 一键复制给 Muse Bot 的完整提示词</h2>
+      <div class="bot-guide-actions" style="margin-bottom: 12px;">
+        <button type="button" class="button primary" id="copy-bot-prompt">一键复制给 Muse Bot 的提示词</button>
+        <span id="copy-bot-status" role="status" aria-live="polite"></span>
+      </div>
+      <pre id="bot-prompt-text">【Quora Studio 短视频爆款文案与参数规范（Muse Bot 必读）】
+
+1. 推荐生成参数（Pages 与本地工作台通用）：
+   - 文案类型 (kind)：优先选「爆款二创改写」或「神回复卡点」（保留原作者立场与事实边界，不编造原文没有的数据或场景）。
+   - 视觉主题 (theme)：默认「night」（深色夜读）；背景质感 (bgMode / bg_mode)：推荐「dynamic」（动态呼吸光影）。
+   - 正文字号 (fontSize / font_size)：默认「medium」；配乐 (music / music_mode)：可上传自定义音乐/MP4 音轨或选「builtin」，musicStart 默认 0，musicVolume 默认 0.65。
+
+2. 7 大高张力选题方向：
+   - 爽文反击、行业内幕、离奇经历、神回复、职场成长、海外见闻、冷知识。
+
+3. 高完播叙事结构：
+   - 首句 ≤ 28 字黄金 3 秒冲突/结果钩子（直接切入冲突或反差，禁用“某某在 Quora 回忆”）。
+   - 第一人称口语短句，每段 1–2 句（约 15–45 字），段间空一行（\n\n）。
+   - 转折处埋入微钩子；结尾禁用“这提醒我们/我们要学会”说教，必须停在二选一或强代入感站队提问。
+
+4. **金句荧光高亮** 三段式写法（2–4 处，每处严格 8–22 个汉字）：
+   - ① 首段（黄金 3 秒钩子）：高亮最反常的结果、代价或冲突核心。
+   - ② 中段（情绪骤变 / 反转卡点）：高亮局势逆转或反击最犀利的一句。
+   - ③ 尾声（余韵金句 / 态度转变）：高亮收束全文最有记忆点的一句。
+   - 4 条禁忌：严禁整段全用 **...** 包裹；严禁零碎标 2–4 字普通名词/虚词或纯背景铺垫；严禁跨换行（**不能\n换行**）、嵌套或漏闭合 **；严禁编造原文未提及的事实。</pre>
+    </section>
+
+    <section class="guide-card" aria-label="7类高张力方向">
+      <h2>2. 7 类高张力选题方向</h2>
+      <ul>
+        <li><strong>爽文反击</strong>：职场或生活中用规则绝地反击、结局解气的真实经历（<code>malicious compliance / petty revenge / instant karma</code>）。</li>
+        <li><strong>行业内幕</strong>：从业者揭秘的反常识行业真相与信息差（<code>industry secrets / former employee</code>）。</li>
+        <li><strong>离奇经历</strong>：真实可核验、自带悬念或强反转的亲历故事（<code>plot twist / unexplained real life experience</code>）。</li>
+        <li><strong>神回复</strong>：高能反差、一针见血或把人怼到哑口无言的问答（<code>cleverest comeback / shut someone down</code>）。</li>
+        <li><strong>职场成长</strong>：具体困境、踩坑代价与关键转折（<code>career mistake / interview lesson</code>）。</li>
+        <li><strong>海外见闻</strong>：强烈文化冲击与潜规则反差（<code>culture shock / unwritten rule living abroad</code>）。</li>
+        <li><strong>冷知识</strong>：反常识但可独立核实的硬核发现（<code>counterintuitive fact sounds fake actually true</code>）。</li>
+      </ul>
+    </section>
+
+    <section class="guide-card" aria-label="高亮规则与禁忌">
+      <h2>3. 高能金句荧光高亮（<code>**...**</code>）三段式规则与 4 条禁忌</h2>
+      <p>渲染引擎与 3:4 卡片会自动剥离 <code>**</code>，并绘制圆角半透明荧光胶囊高亮 + 高对比度文字（<code>night</code> 暖金胶囊、<code>paper</code> 琥珀胶囊、<code>obsidian</code> 薄荷底亮黄字）。</p>
+      <ol>
+        <li><strong>首段（黄金 3 秒钩子）</strong>：标出最反常的结果、代价或冲突核心。</li>
+        <li><strong>中段（情绪骤变 / 剧情反转）</strong>：标出局势逆转或反杀那一刀。</li>
+        <li><strong>尾声（高余韵金句 / 态度转变）</strong>：标出最有记忆点的收束句。</li>
+      </ol>
+      <h3>4 条硬性禁忌</h3>
+      <ul>
+        <li>严禁把整段全部用 <code>**...**</code> 包裹（整段高亮等于没有视觉重心）。</li>
+        <li>严禁零碎标 2–4 字的普通名词或虚词，严禁高亮纯背景铺垫句。</li>
+        <li>严禁跨换行（<code>**不能\n换行**</code>）、严禁嵌套或遗漏闭合 <code>**</code>。</li>
+        <li>每段 1–2 句（15–45 字），段间空一行；结尾严禁“这提醒我们/我们要学会”式说教，必须停在二选一或强代入提问。</li>
+      </ul>
+    </section>
+
+    <section class="guide-card" aria-label="Tom S 同题正反改写对比">
+      <h2>4. Tom S 同题正反改写对比（Before / After）</h2>
+      <p>以下仅作结构与高亮落点示范；实际改写必须忠于真实 Quora 回答事实，不得虚构原文没有的数字或桥段。</p>
+      <div class="guide-compare">
+        <div>
+          <h3>❌ 平淡第三人称摘要</h3>
+          <pre>Tom S 在 Quora 上回忆了自己多年前的一段面试经历。当时他已经通过了六轮面试，进入最后和高管的谈话。由于之前喝了咖啡，他在开场前先去了趟洗手间，前后只花了两分钟。然而回来之后，这位高管对他的态度变得很冷淡，并很快结束了面试，他最终也没拿到这份工作。这提醒我们，在重要面试前要做好时间管理。</pre>
+        </div>
+        <div>
+          <h3>✅ 3 段式 <code>**高亮**</code> + 第一人称短句</h3>
+          <pre>连过六轮高管面试，**我却因为中途去了趟洗手间，眼睁睁看着到手的职位飞了**。
+
+终面之前我已经在会议室坐了好几个小时，趁着大老板还没进来，我问助理能不能先去趟洗手间，前前后后不到两分钟。
+
+**可等我推门回来，对方的态度肉眼可见地冷了下来**，没聊几句就草草送客。
+
+从那以后，只要轮到我面试别人，**开场第一句话永远是问对方要不要先歇口气**；想去洗手间，我亲自带路。
+
+换作你在终面现场突然内急，会选择硬憋到底，还是像他一样坦然提出？</pre>
+        </div>
+      </div>
+    </section>
+
+    <section class="guide-card" aria-label="input.json 与浏览器接口">
+      <h2>5. 完整 <code>input.json</code> 示范与浏览器 / CLI 接口</h2>
+      <pre>{
+  "title": "连过六轮高管面试，我却因上趟厕所丢了Offer？",
+  "text": "连过六轮高管面试，**我却因为中途去了趟洗手间，眼睁睁看着到手的职位飞了**。\n\n终面之前我已经在会议室坐了好几个小时，趁着大老板还没进来，我问助理能不能先去趟洗手间，前前后后不到两分钟。\n\n**可等我推门回来，对方的态度肉眼可见地冷了下来**，没聊几句就草草送客。\n\n从那以后，只要轮到我面试别人，**开场第一句话永远是问对方要不要先歇口气**；想去洗手间，我亲自带路。\n\n换作你在终面现场突然内急，会选择硬憋到底，还是像他一样坦然提出？",
+  "author": "Tom S",
+  "url": "https://www.quora.com/What-is-the-most-unfair-reason-you-did-not-get-a-job/answer/Tom-S-1",
+  "kind": "爆款二创改写",
+  "duration": 0,
+  "theme": "night",
+  "fontSize": "medium",
+  "bgMode": "dynamic",
+  "music": "builtin",
+  "musicStart": 0,
+  "musicVolume": 0.65
+}</pre>
+      <p>页面公开 <code>window.QuoraStudio.generate(input, { onProgress })</code> 与 <code>window.QuoraStudio.GUIDE</code>；Node.js CLI 用法：</p>
+      <pre>node tools/generate.cjs examples/input.json output --channel chrome
+node tools/generate.cjs examples/input.json output --music path/to/bgm.mp3 --channel chrome</pre>
+      <p><code>--music</code> 支持 <code>.mp3</code>、<code>.wav</code>、<code>.m4a</code>、<code>.aac</code>、<code>.ogg</code>、<code>.flac</code>、<code>.mp4</code>、<code>.mov</code>。</p>
+    </section>
+
+    <section class="guide-card" aria-label="本地 POST 接口示范">
+      <h2>6. 本地工作台（<code>http://127.0.0.1:8765</code>）POST 接口完整流程</h2>
+      <p>所有写请求须携带请求头 <code>X-Local-Token</code>（从 <code>GET /session.js</code> 获取）。</p>
+      <pre>1) POST /api/simple
+{
+  "title": "连过六轮高管面试，我却因上趟厕所丢了Offer？",
+  "alt_titles": ["面到第七轮实在憋不住，回来后老板变脸了"],
+  "caption": "面试到底是在看能力，还是在看服从测试？ #职场故事",
+  "scroll_text": "连过六轮高管面试，**我却因为中途去了趟洗手间，眼睁睁看着到手的职位飞了**。\n\n...",
+  "kind": "爆款二创改写",
+  "theme": "night",
+  "font_size": "medium",
+  "bg_mode": "dynamic",
+  "music_mode": "builtin",
+  "music_start": 0,
+  "music_volume": 0.65
+}
+
+2) （可选）POST /api/jobs/&lt;id&gt;/music
+   请求体：音频或 .mp4/.mov 原始二进制流
+   请求头：X-Local-Token, X-Expected-Revision, X-Filename, Content-Length
+
+3) POST /api/jobs/&lt;id&gt;/render
+   {"expected_revision": 1, "resolution": "1080"}
+
+4) POST /api/jobs/&lt;id&gt;/cards
+   {"expected_revision": 1}</pre>
+      <p><a class="button primary" href="./">← 返回工作台开始制作</a></p>
+    </section>
+  </main>
+</body>
+</html>
