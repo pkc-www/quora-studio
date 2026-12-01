@@ -52,13 +52,14 @@ Muse Bot 拥有独立分配的专属邮箱，应将 **Quora Daily Digest（Quora
 
 ### 1. 一次性绑定与「驯化」Quora 日报邮箱
 1. **注册激活**：访问 `https://www.quora.com/`，使用 **Muse Bot 分配的专属邮箱** 注册或绑定账号，回邮箱查收验证码完成激活，界面与内容语言设为 **English**。
-2. **精准关注 7 大高爆款潜力的话题（训练推荐算法）**：
+2. **精准关注高传播潜力话题（训练推荐算法）**：
    - 搜索并 Follow 以下高转化 Topics / Spaces：
      - 职场与面试：`Career Advice`、`Workplace`、`Job Interviews`、`Management`
      - 人性与心理：`Psychology of Everyday Life`、`Human Behavior`、`Interpersonal Interaction`
      - 金钱与阶层：`Personal Finance`、`Money`、`Wealth`、`Business`
      - 人生与跨文化：`Life Lessons`、`Cultural Differences`、`Smart Replies`
-   - 主动 **Mute（屏蔽）** 涉政争议、宗教冲突、地区对立、成人擦边等违反国内平台规范的话题。
+     - 历史冷知识与奇闻：`History`、`Historical Facts`
+   - 主动 **Mute（屏蔽）** 涉及**中国国内及中文地区（含港澳台）敏感政治/历史议题**以及低俗擦边内容的话题。
    - 在上述高价值话题下挑 5～10 条 `1K+ Upvotes` 的优质故事/洞察回答点 `Upvote`，立刻激活个性化推荐池。
 3. **开启每日定时日报（Daily Digest）**：
    - 打开 `https://www.quora.com/settings/notifications`（`Settings` → `Email & Notifications` → `Content for You / Quora Digest`）。
@@ -66,9 +67,9 @@ Muse Bot 拥有独立分配的专属邮箱，应将 **Quora Daily Digest（Quora
    - 将 `@quora.com`（常见发件人如 `english-personalized-digest@quora.com`、`digest-noreply@quora.com`、`noreply@quora.com`）设为邮箱安全发件人/星标，防止误入垃圾箱。
 
 ### 2. 每日定时收信与合规选品铁律（必守）
-1. **一级合规与变现禁区（防限流、保商业化）**：
-   - **严禁选取**：二战暴行/纳粹/希特勒/宗教/种族血统对立/政治敏感话题——在小红书极易限流，且无法承接英语学习与效率工具商单。
-   - **首选 5 大高收藏高变现赛道**：`职场真话与面试避坑`、`高情商沟通与聪明反击`、`人性心理与个人成长`、`金钱认知与消费真相`、`海外日常与跨文化冲击`。
+1. **合规红线与高流量赛道**：
+   - **绝对红线**：**严禁涉及中国国内及中文地区（含港澳台）的政治与历史敏感事件、领土主权或国内敏感舆情**，严禁黄赌毒与站外引流。
+   - **海外与通识高流量赛道全开放**：鼓励涵盖 `职场真话与面试避坑`、`高情商沟通与聪明反击`、`人性心理与个人成长`、`金钱认知与消费真相`、`海外日常与跨文化冲击`、`世界历史奇闻与冷知识`（历史类建议把生僻背景融入更口语、更抓人的表达词库）。
 2. **主通道（每日定时查收邮箱）**：
    - 每天定时读取收件箱中最新一封来自 `@quora.com` 的 **Quora Digest** 邮件，打开原帖核验完整英文回答、作者职业头衔（`meta` 只写职业背书，**严禁重复写 `xxx 赞同`**）与真实赞同/评论数（优先选 **500+ 赞**高质量回答；有原帖赞数尽量填入封面 `upvotes`）。
 3. **备选通道（当日邮件无 ≥7 分好题时启用）**：
