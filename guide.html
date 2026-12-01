@@ -62,7 +62,7 @@
         <li><strong>合规安全红线与高赞选品</strong>：<strong>严禁涉及中国国内及中文地区（含港澳台）的政治/历史敏感事件、领土主权及国内敏感舆情</strong>；海外见闻、世界历史奇闻冷知识、职场面试、高情商反击、人性心理与金钱认知等全开放。优先挑 500+ 赞优质回答，<code>meta</code> 只写职业头衔（严禁重复写 <code>xxx 赞同</code>）。</li>
         <li><strong>黄金字数阶梯（严禁第 2 卡上来就纯英文大长段）</strong>：<code>answers[0]</code> 必须 ≤ 35 英文词 / ≤ 60 汉字（保证第 2 卡中英同屏一屏读完）；中间回答 35–75 词且单卡聚焦 1 个观点（清单贴只取最强 1 点）；仅最后 1 条故事可 80–160 词拆卡，中文超 3 句须用空行 <code>\n\n</code> 分段。</li>
         <li><strong>实用 <code>vocab</code> 与杜绝「无图空指代」</strong>：<code>vocab</code> 只提炼职场/口语可高频复用的习语短语；凡原文出现 <code>"This is my..." / "Here is a photo/chart..."</code> 等指代图片的内容，必须抓取原帖高清图填入 <code>answers[i].image</code>（抓不到就换回答）。</li>
-        <li><strong>原帖配图提取与自适应（V2.1）</strong>：提取 Quora 回答正文内 <code>naturalWidth &gt;= 240 &amp;&amp; naturalHeight &gt;= 160 &amp;&amp; !src.includes('main-thumb-t-')</code> 的清晰配图（优先 <code>main-qimg-</code> URL；遇跨域防盗链时可在原帖用 Canvas 转为 <code>data:image/jpeg;base64,...</code>）。引擎自动识别横图（圆角铺满）、方图/竖图（同色系柔光模糊衬底完整居中）、超长截图（首屏精裁+独立特写卡），长文本与词汇框自动适配缩放不溢出。</li>
+        <li><strong>原帖配图与下置补白自适应（V2.3）</strong>：提取 Quora 回答正文内 <code>naturalWidth &gt;= 240 &amp;&amp; naturalHeight &gt;= 160 &amp;&amp; !src.includes('main-thumb-t-')</code> 的清晰配图（优先 <code>main-qimg-</code> URL；遇跨域防盗链时可在原帖用 Canvas 转为 <code>data:image/jpeg;base64,...</code>）。引擎默认把图放在<strong>文字正下方</strong>，第 1 条短钩子自动紧凑同卡合排，中长回答双卡优先把图补进<strong>中文卡下方空白区</strong>（横图铺满、方/竖图柔光衬底零裁切），把 3–4 条配图回答稳控在 6–8 张黄金篇幅。</li>
         <li><strong><code>**荧光高亮**</code> 铁律</strong>：英文 <code>en</code> 每条标 1–2 处 2–8 词地道短语；中文 <code>zh</code> 每条标 1–2 处严格 8–22 字反转金句；拒绝机翻腔，禁整段全标、禁跨换行、禁爹味说教。</li>
         <li><strong>四大视觉主题</strong>：<code>quora-editorial</code>（默认牛津红主推）、<code>ivory-ink</code>、<code>noir-gold</code>、<code>reddit-flame</code>。</li>
       </ul>

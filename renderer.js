@@ -998,32 +998,36 @@
     return { fontSize, lineHeight, items: kept, height };
   }
 
-  function measureVocabLayout(context, vocabList, maxWidth) {
-    if (!Array.isArray(vocabList) || vocabList.length === 0) return { rows: [], height: 0 };
-    setFont(context, 28);
+  function measureVocabLayout(context, vocabList, maxWidth, compact = false) {
+    if (!Array.isArray(vocabList) || vocabList.length === 0) return { rows: [], height: 0, compact };
+    const fontSize = compact ? 24 : 28;
+    const stepH = compact ? 32 : 40;
+    const itemGap = compact ? 5 : 8;
+    setFont(context, fontSize);
     const rows = [];
-    let height = 66;
+    let height = compact ? 52 : 66;
     for (const item of vocabList.slice(0, 3)) {
       const text = item.meaning ? `${item.phrase} — ${item.meaning}` : item.phrase;
       const wrapped = wrap(context, text, maxWidth - 48);
       for (const line of wrapped) {
         rows.push({ line, yOffset: height });
-        height += 40;
+        height += stepH;
       }
-      height += 8;
+      height += itemGap;
     }
-    height += 18;
-    return { rows, height };
+    height += compact ? 12 : 18;
+    return { rows, height, compact };
   }
 
   function drawVocabBox(context, vocabLayout, preset, x, y, width) {
     if (!vocabLayout.rows.length) return;
+    const compact = Boolean(vocabLayout.compact);
     context.fillStyle = preset.vocabBg;
     fillRoundedRect(context, x, y, width, vocabLayout.height, 18);
-    setFont(context, 22);
+    setFont(context, compact ? 20 : 22);
     context.fillStyle = preset.accent;
-    context.fillText('EXPRESSION NOTE · 地道表达', x + 24, y + 22);
-    setFont(context, 28);
+    context.fillText('EXPRESSION NOTE · 地道表达', x + 24, y + (compact ? 16 : 22));
+    setFont(context, compact ? 24 : 28);
     context.fillStyle = preset.vocabInk;
     for (const row of vocabLayout.rows) {
       context.fillText(row.line, x + 24, y + row.yOffset);
@@ -1176,30 +1180,8 @@
     throw new Error('配图地址须为有效的 https:// 链接、data:image/... Base64 或本地上传文件。');
   }
 
-  function measureEditorialImage(context, img, slotW, minBoxH, maxBoxH, caption = '') {
+  function measureEditorialImage(context, img, slotW, minBoxH, maxTotalH, caption = '') {
     if (!img || !img.width || !img.height) return null;
-    const iw = img.width;
-    const ih = img.height;
-    const aspect = iw / Math.max(1, ih);
-    let boxH;
-    let mode;
-    if (aspect > 2.4) {
-      const naturalH = Math.round(slotW / aspect);
-      boxH = Math.max(minBoxH, Math.min(maxBoxH, naturalH + 28));
-      mode = 'contain-matte';
-    } else if (aspect >= 1.26) {
-      const naturalH = Math.round(slotW / aspect);
-      boxH = Math.max(minBoxH, Math.min(maxBoxH, naturalH));
-      mode = naturalH <= boxH * 1.14 ? 'cover' : 'contain-matte';
-    } else if (aspect >= 0.42) {
-      const naturalH = Math.round((slotW * 0.88) / aspect);
-      boxH = Math.max(minBoxH, Math.min(maxBoxH, naturalH));
-      mode = 'contain-matte';
-    } else {
-      boxH = maxBoxH;
-      mode = 'top-crop-matte';
-    }
-
     const cleanCaption = (caption || '').trim();
     let captionLines = [];
     if (cleanCaption) {
@@ -1207,6 +1189,31 @@
       captionLines = wrap(context, `▲ ${cleanCaption}`, slotW - 12).slice(0, 2);
     }
     const captionH = captionLines.length ? 10 + captionLines.length * 30 : 0;
+    const maxBoxH = Math.max(140, maxTotalH - captionH);
+    const effMinH = Math.min(minBoxH, maxBoxH);
+
+    const iw = img.width;
+    const ih = img.height;
+    const aspect = iw / Math.max(1, ih);
+    let boxH;
+    let mode;
+    if (aspect > 2.4) {
+      const naturalH = Math.round(slotW / aspect);
+      boxH = Math.max(effMinH, Math.min(maxBoxH, naturalH + 28));
+      mode = 'contain-matte';
+    } else if (aspect >= 1.26) {
+      const naturalH = Math.round(slotW / aspect);
+      boxH = Math.max(effMinH, Math.min(maxBoxH, naturalH));
+      mode = naturalH <= boxH * 1.14 ? 'cover' : 'contain-matte';
+    } else if (aspect >= 0.42) {
+      const naturalH = Math.round((slotW * 0.88) / aspect);
+      boxH = Math.max(effMinH, Math.min(maxBoxH, naturalH));
+      mode = 'contain-matte';
+    } else {
+      boxH = maxBoxH;
+      mode = 'top-crop-matte';
+    }
+
     return {
       img,
       slotW,
@@ -1582,23 +1589,25 @@
         const zhLayout = answer.zh
           ? wrapParagraphs(context, answer.zh, cardInnerW - 6, 42, 66, 18, true)
           : { fontSize: 42, lineHeight: 66, items: [], height: 0 };
-        const vocabLayout = measureVocabLayout(context, answer.vocab, cardInnerW);
+        const vocabLayout = measureVocabLayout(context, answer.vocab, cardInnerW, false);
         const totalTextH =
           enLayout.height +
           (enLayout.height && zhLayout.height ? 44 : 0) +
           zhLayout.height +
-          (vocabLayout.height ? 28 + vocabLayout.height : 0);
+          (vocabLayout.height ? 24 + vocabLayout.height : 0);
 
-        const textChars = Array.from(`${answer.en || ''}${answer.zh || ''}`).length;
+        const enPlainLen = Array.from(String(answer.en || '').replace(/\*\*([^*\n]+)\*\*/gu, '$1')).length;
+        const zhPlainLen = Array.from(String(answer.zh || '').replace(/\*\*([^*\n]+)\*\*/gu, '$1')).length;
+        const textChars = enPlainLen + zhPlainLen;
 
-        const buildFittedEn = (imgLayoutOpt = null) => {
+        const buildFittedEn = (imgLayoutOpt = null, vocabOpt = vocabLayout) => {
           const imgH = imgLayoutOpt ? imgLayoutOpt.totalH + 24 : 0;
-          const vocabH = vocabLayout.height ? vocabLayout.height + 26 : 0;
+          const vocabH = vocabOpt.height ? vocabOpt.height + 24 : 0;
           const enBudget = Math.max(240, 960 - imgH - vocabH);
           return fitParagraphs(context, answer.en, cardInnerW - 36, [36, 33, 30, 28, 25], enBudget, 1.48, 0.38, true);
         };
-        const buildFittedZh = () =>
-          fitParagraphs(context, answer.zh, cardInnerW - 6, [42, 38, 34, 30, 27], 980, 1.54, 0.42, true);
+        const buildFittedZh = (maxH = 980) =>
+          fitParagraphs(context, answer.zh, cardInnerW - 6, [42, 38, 34, 30, 27], maxH, 1.54, 0.42, true);
 
         if (!ansImg) {
           if (totalTextH <= 980) {
@@ -1606,46 +1615,109 @@
             plan.push({ type: 'bilingual', answer, answerIndex, enLayout, zhLayout, vocabLayout, duration: dur });
             cardLabels.push(`回答 ${answerIndex + 1}`);
           } else {
-            const enChars = Array.from(answer.en || '').length;
-            const zhChars = Array.from(answer.zh || '').length;
             const fittedEn = buildFittedEn();
             const fittedZh = buildFittedZh();
-            if (fittedEn.items.length || vocabLayout.rows.length) {
-              const enDur = Math.min(7.5, Math.max(4.5, Number((4.2 + enChars / 110).toFixed(2))));
-              plan.push({ type: 'en', answer, answerIndex, enLayout: fittedEn, vocabLayout, duration: enDur });
+            let enVocab = vocabLayout;
+            let zhVocab = { rows: [], height: 0, compact: false };
+            if (fittedEn.height > 660 && vocabLayout.rows.length && fittedZh.items.length && fittedZh.height + 26 + vocabLayout.height <= 980) {
+              enVocab = { rows: [], height: 0, compact: false };
+              zhVocab = vocabLayout;
+            }
+            const balancedEn = enVocab.rows.length ? fittedEn : buildFittedEn(null, enVocab);
+            if (balancedEn.items.length || enVocab.rows.length) {
+              const enDur = Math.min(7.5, Math.max(4.5, Number((4.2 + enPlainLen / 110).toFixed(2))));
+              plan.push({ type: 'en', answer, answerIndex, enLayout: balancedEn, vocabLayout: enVocab, duration: enDur });
               cardLabels.push(`回答 ${answerIndex + 1} (EN)`);
             }
             if (fittedZh.items.length) {
-              const zhDur = Math.min(7.5, Math.max(4.5, Number((4.2 + zhChars / 70).toFixed(2))));
-              plan.push({ type: 'zh', answer, answerIndex, zhLayout: fittedZh, duration: zhDur });
+              const zhDur = Math.min(7.5, Math.max(4.5, Number((4.2 + zhPlainLen / 70).toFixed(2))));
+              plan.push({ type: 'zh', answer, answerIndex, zhLayout: fittedZh, vocabLayout: zhVocab, duration: zhDur });
               cardLabels.push(`回答 ${answerIndex + 1} (ZH)`);
             }
           }
           return;
         }
 
-        // Answer contains an image: try 1-card -> 2-card (EN+Image / ZH) -> 3-card Showcase (Image / EN / ZH).
-        const imgStacked = measureEditorialImage(context, ansImg, cardInnerW, 200, 360, caption);
-        if (imgStacked && imgStacked.totalH + 24 + totalTextH <= 980) {
-          const dur = Math.min(8.5, Math.max(5.2, Number((5.0 + textChars / 90).toFixed(2))));
-          plan.push({ type: 'bilingual', answer, answerIndex, imgLayout: imgStacked, enLayout, zhLayout, vocabLayout, duration: dur });
-          cardLabels.push(`回答 ${answerIndex + 1}`);
-          return;
+        // Answer contains an image:
+        // 1) Try standard 1-card (Text + Image below text + Vocab)
+        const availImgStd = 1010 - totalTextH - 22;
+        if (availImgStd >= 220) {
+          const imgStd = measureEditorialImage(context, ansImg, cardInnerW, 185, Math.min(460, availImgStd), caption);
+          if (imgStd && imgStd.totalH <= availImgStd) {
+            const dur = Math.min(8.5, Math.max(5.2, Number((5.0 + textChars / 90).toFixed(2))));
+            plan.push({ type: 'bilingual', answer, answerIndex, imgLayout: imgStd, enLayout, zhLayout, vocabLayout, duration: dur });
+            cardLabels.push(`回答 ${answerIndex + 1}`);
+            return;
+          }
         }
 
-        const enCardOverhead = enLayout.height + (vocabLayout.height ? 26 + vocabLayout.height : 0);
-        const availImgOnEn = 950 - enCardOverhead - 24;
-        if (availImgOnEn >= 250 && (enLayout.items.length || vocabLayout.rows.length)) {
-          const imgOnEn = measureEditorialImage(context, ansImg, cardInnerW, 210, Math.min(460, availImgOnEn), caption);
+        // 2) Smart Compact 1-card (keeps Hook answers[0] + image + vocab together on 1 screen)
+        if (enPlainLen <= 340 && zhPlainLen <= 130) {
+          const compactVocab = measureVocabLayout(context, answer.vocab, cardInnerW, true);
+          for (const tier of [{ en: 32, zh: 37 }, { en: 29, zh: 34 }]) {
+            const enTry = answer.en
+              ? wrapParagraphs(context, answer.en, cardInnerW - 36, tier.en, Math.round(tier.en * 1.44), Math.round(tier.en * 0.34), true)
+              : { fontSize: tier.en, lineHeight: Math.round(tier.en * 1.44), items: [], height: 0 };
+            const zhTry = answer.zh
+              ? wrapParagraphs(context, answer.zh, cardInnerW - 6, tier.zh, Math.round(tier.zh * 1.48), Math.round(tier.zh * 0.36), true)
+              : { fontSize: tier.zh, lineHeight: Math.round(tier.zh * 1.48), items: [], height: 0 };
+            const divH = enTry.items.length && zhTry.items.length ? 32 : 0;
+            const compactTextH = enTry.height + divH + zhTry.height + (compactVocab.height ? 20 + compactVocab.height : 0);
+            const availCompactImg = 1015 - compactTextH - 18;
+            if (availCompactImg >= 200) {
+              const imgCompact = measureEditorialImage(context, ansImg, cardInnerW, 175, Math.min(420, availCompactImg), caption);
+              if (imgCompact && imgCompact.totalH <= availCompactImg) {
+                const dur = Math.min(8.5, Math.max(5.5, Number((5.2 + textChars / 90).toFixed(2))));
+                plan.push({
+                  type: 'bilingual', answer, answerIndex,
+                  imgLayout: imgCompact, enLayout: enTry, zhLayout: zhTry, vocabLayout: compactVocab,
+                  divH, duration: dur
+                });
+                cardLabels.push(`回答 ${answerIndex + 1}`);
+                return;
+              }
+            }
+          }
+        }
+
+        // 3) 2-card split filling empty lower half of ZH card (Card A: EN+Vocab, Card B: ZH + Image below ZH)
+        let zhForSplit = zhLayout;
+        let availImgOnZh = 1010 - zhForSplit.height - 24;
+        if (availImgOnZh < 240 && zhPlainLen <= 220 && answer.zh) {
+          const zhCompact = wrapParagraphs(context, answer.zh, cardInnerW - 6, 38, 56, 14, true);
+          if (1010 - zhCompact.height - 24 >= 240) {
+            zhForSplit = zhCompact;
+            availImgOnZh = 1010 - zhForSplit.height - 24;
+          }
+        }
+        if (availImgOnZh >= 220 && zhForSplit.items.length) {
+          const imgOnZh = measureEditorialImage(context, ansImg, cardInnerW, 195, Math.min(580, availImgOnZh), caption);
+          if (imgOnZh && imgOnZh.totalH <= availImgOnZh) {
+            const fittedEn = buildFittedEn();
+            if (fittedEn.items.length || vocabLayout.rows.length) {
+              const enDur = Math.min(7.5, Math.max(4.5, Number((4.2 + enPlainLen / 110).toFixed(2))));
+              plan.push({ type: 'en', answer, answerIndex, enLayout: fittedEn, vocabLayout, duration: enDur });
+              cardLabels.push(`回答 ${answerIndex + 1} (EN)`);
+            }
+            const zhDur = Math.min(8.5, Math.max(5.2, Number((4.8 + zhPlainLen / 70).toFixed(2))));
+            plan.push({ type: 'zh', answer, answerIndex, zhLayout: zhForSplit, imgLayout: imgOnZh, duration: zhDur });
+            cardLabels.push(`回答 ${answerIndex + 1} (ZH)`);
+            return;
+          }
+        }
+
+        // 4) 2-card split putting image below EN on Card A if EN card has >= 220px spare room
+        const enCardOverhead = enLayout.height + (vocabLayout.height ? 24 + vocabLayout.height : 0);
+        const availImgOnEn = 950 - enCardOverhead - 22;
+        if (availImgOnEn >= 220 && (enLayout.items.length || vocabLayout.rows.length)) {
+          const imgOnEn = measureEditorialImage(context, ansImg, cardInnerW, 195, Math.min(460, availImgOnEn), caption);
           if (imgOnEn && imgOnEn.totalH <= availImgOnEn) {
-            const enChars = Array.from(answer.en || '').length;
-            const zhChars = Array.from(answer.zh || '').length;
-            const enDur = Math.min(8.5, Math.max(5.2, Number((5.0 + enChars / 110).toFixed(2))));
+            const enDur = Math.min(8.5, Math.max(5.2, Number((5.0 + enPlainLen / 110).toFixed(2))));
             plan.push({ type: 'en', answer, answerIndex, imgLayout: imgOnEn, enLayout: buildFittedEn(imgOnEn), vocabLayout, duration: enDur });
             cardLabels.push(`回答 ${answerIndex + 1} (EN)`);
             const fittedZh = buildFittedZh();
             if (fittedZh.items.length) {
-              const zhDur = Math.min(7.5, Math.max(4.5, Number((4.2 + zhChars / 70).toFixed(2))));
+              const zhDur = Math.min(7.5, Math.max(4.5, Number((4.2 + zhPlainLen / 70).toFixed(2))));
               plan.push({ type: 'zh', answer, answerIndex, zhLayout: fittedZh, duration: zhDur });
               cardLabels.push(`回答 ${answerIndex + 1} (ZH)`);
             }
@@ -1653,22 +1725,27 @@
           }
         }
 
-        // Fallback: dedicated 3-card Showcase (Card A: Hero Image, Card B: EN+Vocab, Card C: ZH).
-        const imgShowcase = measureEditorialImage(context, ansImg, cardInnerW, 360, 680, caption);
+        // 5) Showcase 3-card fallback (Card A: Hero Image up to 860px, Card B: EN+Vocab, Card C: ZH)
+        const imgShowcase = measureEditorialImage(context, ansImg, cardInnerW, 440, 860, caption);
         plan.push({ type: 'image', answer, answerIndex, imgLayout: imgShowcase, duration: 4.5 });
         cardLabels.push(`回答 ${answerIndex + 1} (配图)`);
         const fittedEn = buildFittedEn();
         const fittedZh = buildFittedZh();
-        if (fittedEn.items.length || vocabLayout.rows.length) {
-          const enChars = Array.from(answer.en || '').length;
-          const enDur = Math.min(7.5, Math.max(4.5, Number((4.2 + enChars / 110).toFixed(2))));
-          plan.push({ type: 'en', answer, answerIndex, enLayout: fittedEn, vocabLayout, duration: enDur });
+        let enVocab = vocabLayout;
+        let zhVocab = { rows: [], height: 0, compact: false };
+        if (fittedEn.height > 660 && vocabLayout.rows.length && fittedZh.items.length && fittedZh.height + 26 + vocabLayout.height <= 980) {
+          enVocab = { rows: [], height: 0, compact: false };
+          zhVocab = vocabLayout;
+        }
+        const balancedEn = enVocab.rows.length ? fittedEn : buildFittedEn(null, enVocab);
+        if (balancedEn.items.length || enVocab.rows.length) {
+          const enDur = Math.min(7.5, Math.max(4.5, Number((4.2 + enPlainLen / 110).toFixed(2))));
+          plan.push({ type: 'en', answer, answerIndex, enLayout: balancedEn, vocabLayout: enVocab, duration: enDur });
           cardLabels.push(`回答 ${answerIndex + 1} (EN)`);
         }
         if (fittedZh.items.length) {
-          const zhChars = Array.from(answer.zh || '').length;
-          const zhDur = Math.min(7.5, Math.max(4.5, Number((4.2 + zhChars / 70).toFixed(2))));
-          plan.push({ type: 'zh', answer, answerIndex, zhLayout: fittedZh, duration: zhDur });
+          const zhDur = Math.min(7.5, Math.max(4.5, Number((4.2 + zhPlainLen / 70).toFixed(2))));
+          plan.push({ type: 'zh', answer, answerIndex, zhLayout: fittedZh, vocabLayout: zhVocab, duration: zhDur });
           cardLabels.push(`回答 ${answerIndex + 1} (ZH)`);
         }
       });
@@ -1699,11 +1776,20 @@
             const cue = '∨ 左滑看双语全文';
             context.fillText(cue, CARD_W - 112 - context.measureText(cue).width, 1296);
           } else {
-            if (item.imgLayout) {
-              const drawnH = drawEditorialImage(context, item.imgLayout, preset, 112, y, preset.innerMuted, preset.innerCardBorder);
-              y += drawnH + 24;
+            const hasEn = Boolean(item.enLayout?.items.length);
+            const hasZh = Boolean(item.zhLayout?.items.length);
+            const divH = item.divH ?? (item.type === 'bilingual' && hasEn && hasZh ? 44 : 0);
+            const occupiedH =
+              (hasEn ? item.enLayout.height : 0) +
+              divH +
+              (hasZh ? item.zhLayout.height : 0) +
+              (item.imgLayout ? item.imgLayout.totalH + 22 : 0) +
+              (item.vocabLayout?.rows.length ? item.vocabLayout.height + 24 : 0);
+            if (occupiedH > 0 && occupiedH < 720) {
+              y += Math.min(64, Math.round((800 - occupiedH) * 0.20));
             }
-            if (item.enLayout?.items.length) {
+
+            if (hasEn) {
               const enSize = item.enLayout.fontSize || 36;
               context.fillStyle = preset.accent;
               fillRoundedRect(context, 112, y + 6, 4, Math.max(24, item.enLayout.height - 16), 2);
@@ -1713,12 +1799,12 @@
               }
               y += item.enLayout.height;
             }
-            if (item.type === 'bilingual' && item.enLayout.items.length && item.zhLayout.items.length) {
+            if (divH > 0) {
               context.fillStyle = preset.innerCardBorder;
-              context.fillRect(112, y + 18, cardInnerW, 1.5);
-              y += 44;
+              context.fillRect(112, y + Math.round(divH * 0.42), cardInnerW, 1.5);
+              y += divH;
             }
-            if (item.zhLayout?.items.length) {
+            if (hasZh) {
               const zhSize = item.zhLayout.fontSize || 42;
               setFont(context, zhSize);
               for (const row of item.zhLayout.items) {
@@ -1726,9 +1812,14 @@
               }
               y += item.zhLayout.height;
             }
+            if (item.imgLayout) {
+              y += 22;
+              const drawnH = drawEditorialImage(context, item.imgLayout, preset, 112, y, preset.innerMuted, preset.innerCardBorder);
+              y += drawnH;
+            }
             if (item.vocabLayout?.rows.length) {
-              const rawVocabY = item.type === 'en' ? Math.max(y + 22, 1264 - item.vocabLayout.height) : y + 24;
-              const vocabY = Math.min(rawVocabY, 1264 - item.vocabLayout.height);
+              const vocabLimit = item.type === 'en' ? 1264 : 1296;
+              const vocabY = Math.min(y + 24, vocabLimit - item.vocabLayout.height);
               drawVocabBox(context, item.vocabLayout, preset, 112, vocabY, cardInnerW);
             }
             if (item.type === 'en') {

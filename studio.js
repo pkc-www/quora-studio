@@ -533,7 +533,7 @@
     "   - **硬性对齐规则**：凡英文原文出现 `\"This is my...\"` / `\"Look at this photo/chart\"` / `\"Here is a screenshot\"` 等指代图片的回答，**必须抓出原帖图片填入 `answers[i].image`**（配 10–28 字中文 `image_caption`）；若原图抓不到或含违禁信息，立刻弃用该回答换另一条，严禁留下“无图空指代”。",
     "   - **5 不抓铁律**：严禁抓答主头像（`main-thumb-t-` 或 `< 240×160`）、UI 小图标、模糊缩略图、无关装饰图、带二维码水印图。",
     "   - **提取方法**：筛选回答内 `img.naturalWidth >= 240 && img.naturalHeight >= 160 && !img.src.includes('main-thumb-t-')` 取 `main-qimg-` URL；遇防盗链直接在 Quora 页用 Canvas 转 `data:image/jpeg;base64,...` 填入 `image`（或表单上传）。",
-    "   - **免裁剪自适应**：工作台自动横图铺满、方图/竖图配柔光衬底完整居中、超长图拆出「原帖配图特写卡」，并智能缩放长文绝不溢出卡片底框。",
+    "   - **智能图文下置补白（V2.3）**：工作台默认把原图放进**文字正下方**自然承接视线——第 1 条短钩子+配图自动紧凑合排为单卡一屏；中长回答拆双卡时优先把原图补进**中文精译卡下方空白处**；横图圆角铺满、方/竖图柔光衬底不裁切，让 3–4 条配图回答稳控在 6–8 张黄金套图。",
     "4. **荧光高亮** 铁律：英文 `en` 每条用 `**...**` 标 1–2 处核心地道短语（2–8 词）；中文 `zh` 每条标 1–2 处 8–22 字金句；禁整段全标、禁跨换行、禁机翻腔与说教结尾。",
     "5. 在 https://pkc-www.github.io/quora-studio/ 一键出片并日更发布：",
     "   - 调用 `await window.QuoraStudio.generateThread(input)`（`preset: \"quora-editorial\"`, `exportVideo: true`, `music: \"builtin\"` 或自定义音频）导出全套 `3:4` 套图 + `9:16` MP4 + `publish.md` + ZIP。",
@@ -1163,6 +1163,18 @@
         author.className = "deck-pv-author";
         author.textContent = `${ans.author || "匿名答主"}${ans.upvotes ? ` · ▲ ${ans.upvotes}` : ""}`;
         card.appendChild(author);
+        if (ans.en) {
+          const en = document.createElement("p");
+          en.className = "deck-pv-en deck-pv-quote";
+          renderHighlightedNodes(en, ans.en);
+          card.appendChild(en);
+        }
+        if (ans.zh) {
+          const zh = document.createElement("p");
+          zh.className = "deck-pv-zh";
+          renderHighlightedNodes(zh, ans.zh);
+          card.appendChild(zh);
+        }
         if (ans.image) {
           const img = document.createElement("img");
           img.className = "deck-pv-img";
@@ -1176,18 +1188,6 @@
             cap.textContent = `▲ ${ans.image_caption}`;
             card.appendChild(cap);
           }
-        }
-        if (ans.en) {
-          const en = document.createElement("p");
-          en.className = "deck-pv-en deck-pv-quote";
-          renderHighlightedNodes(en, ans.en);
-          card.appendChild(en);
-        }
-        if (ans.zh) {
-          const zh = document.createElement("p");
-          zh.className = "deck-pv-zh";
-          renderHighlightedNodes(zh, ans.zh);
-          card.appendChild(zh);
         }
         if (Array.isArray(ans.vocab) && ans.vocab.length) {
           const box = document.createElement("div");
