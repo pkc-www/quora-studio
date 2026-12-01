@@ -6,8 +6,11 @@
   const themes = ["night", "paper", "obsidian"];
   const fontSizes = ["small", "medium", "large"];
   const bgModes = ["solid", "dynamic"];
+  const deckPresets = ["quora-editorial", "ivory-ink", "noir-gold", "reddit-flame"];
   const musicVolumes = ["0.4", "0.65", "0.85", "1"];
   const draftKey = "quora-studio-draft-v1";
+  const deckDraftKey = "quora-studio-deck-draft-v2";
+
   const example = {
     title: "经理让我把“多余的话”全删掉，结果公司亏惨了",
     text: "入职第三天，新来的主管当众划掉了我报告里的所有风险提示。\n\n他说客户只看结果，**不要写这些“扫兴的废话”**。\n\n我照做了。但真正离谱的是两周后——\n\n合同按他的版本签完，**对方法务直接按隐藏条款索赔了双倍违约金**，而那行风险提示原本就在我被删掉的第二页。\n\n换作是你，会留好修改记录自保，还是当场拍桌不干？",
@@ -20,6 +23,59 @@
     bgMode: "dynamic"
   };
 
+  const deckExample = {
+    preset: "quora-editorial",
+    platform: "Quora",
+    community: "Quora 高赞精选",
+    issue_tag: "职场真话 · 双语精读",
+    question_zh: "职场与人生里，**最让人醍醐灌顶的真话**是什么？",
+    question_en: "What is the hardest truth about work and life that took you years to accept?",
+    question_author: "Quora 精选热议",
+    upvotes: "24.6K",
+    comments: "860",
+    url: "",
+    answers: [
+      {
+        author: "Rohan Kamath",
+        meta: "资深工程师 · 19.7K 赞同",
+        upvotes: "19.7K",
+        en: "Nobody is going to **speak up for you** if you stay silent while drowning. My first job fell apart because I kept pretending everything was fine.",
+        zh: "如果你在快撑不住时还选择沉默，**没有任何人会替你开口**。我第一份工作搞砸，就是因为一直硬撑着假装一切顺利。",
+        vocab: [
+          { phrase: "speak up for oneself", meaning: "为自己发声、主动争取" }
+        ]
+      },
+      {
+        author: "Aviral Bhatnagar",
+        meta: "创业顾问 · 2.5K 赞同",
+        upvotes: "2.5K",
+        en: "Smart people don't avoid mistakes; they just **stop repeating the same mistake** after paying tuition once.",
+        zh: "聪明人并不是不会犯错，而是交过一次学费之后，**绝不在同一个坑里摔第二次**。",
+        vocab: [
+          { phrase: "pay tuition", meaning: "交学费（指因犯错付出代价）" }
+        ]
+      },
+      {
+        author: "Tom S",
+        meta: "前高管面试官",
+        upvotes: "1.2K",
+        en: "I passed six grueling rounds, then asked to use the restroom for two minutes before the final executive chat. **The moment I walked back in, the room went ice cold** and he ended the interview within five minutes. Ever since I became the one hiring, **my opening line is always offering a quick break first**.",
+        zh: "连过六轮高管面试，**我却因为终面前去了两分钟洗手间，眼睁睁看着到手的职位飞了**。\n\n等我推门回来，对方的态度肉眼可见地冷了下来，没聊几句就草草送客。\n\n从那以后，只要轮到我面试别人，**开场第一句话永远是问对方要不要先歇口气**。",
+        vocab: [
+          { phrase: "go ice cold", meaning: "气氛瞬间降至冰点" },
+          { phrase: "grueling rounds", meaning: "极其消耗精力的多轮考核" }
+        ]
+      }
+    ],
+    ending_question: "这三条真实教训里，**哪一条最戳中你现在的处境**？",
+    cta_badge: "QUORA · 每日双语视野",
+    cta_text: "关注主页，每天 3 分钟读懂全球高赞问答 · 收藏复习地道英语表达",
+    music: "builtin",
+    musicStart: 0,
+    musicVolume: 0.65,
+    exportVideo: true
+  };
+
   const stripHighlightMarkers = (value) => value.replace(/\*\*([^*\n]+)\*\*/g, "$1");
   const codePointLength = (value) => Array.from(value).length;
   const maxAudioBytes = 100 * 1024 * 1024;
@@ -29,8 +85,61 @@
     if (typeof value !== "string" || (required && !value.trim())) {
       throw new Error(`请填写${label}。`);
     }
-    if (codePointLength(value) > limit) throw new Error(`${label}最多 ${limit} 字。`);
-    return value.trim().replace(/\r\n?/g, "\n");
+    const clean = value.trim().replace(/\r\n?/g, "\n");
+    if (codePointLength(clean) > limit) throw new Error(`${label}最多 ${limit} 字。`);
+    return clean;
+  }
+
+  function normalizeUrl(rawUrl) {
+    const url = textField(rawUrl, "原文链接", 2048);
+    if (!url) return "";
+    let address;
+    try { address = new URL(url); } catch { throw new Error("请填写有效的原文链接。"); }
+    if (!["https:", "http:"].includes(address.protocol) || address.username || address.password) {
+      throw new Error("原文链接须为有效的 HTTPS 或 HTTP 链接。");
+    }
+    return address.href;
+  }
+
+  function normalizeEvidence(rawEvidence) {
+    if (rawEvidence === undefined) return undefined;
+    if (!rawEvidence || typeof rawEvidence !== "object" || Array.isArray(rawEvidence)) {
+      throw new Error("来源证据须为 JSON 对象。");
+    }
+    try {
+      const json = JSON.stringify(rawEvidence);
+      if (new TextEncoder().encode(json).length > 8192) throw new Error();
+      const parsed = JSON.parse(json);
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error();
+      return parsed;
+    } catch {
+      throw new Error("来源证据须可转为 JSON 对象，大小不能超过 8 KB。");
+    }
+  }
+
+  function normalizeAudioOptions(input) {
+    const music = input.music ?? "builtin";
+    if (!musicOptions.includes(music)) throw new Error("背景音乐设置须为 builtin、none 或 upload。");
+    const rawMusicStart = input.musicStart ?? 0;
+    if (typeof rawMusicStart === "boolean" || typeof rawMusicStart !== "number" ||
+        !Number.isFinite(rawMusicStart) || rawMusicStart < 0 || rawMusicStart > 3600) {
+      throw new Error("音乐起始秒数须为 0 到 3600 之间的数字。");
+    }
+    const musicStart = Math.round(rawMusicStart * 100) / 100;
+    const rawMusicVolume = input.musicVolume ?? 0.65;
+    if (typeof rawMusicVolume === "boolean" || typeof rawMusicVolume !== "number" ||
+        !Number.isFinite(rawMusicVolume) || rawMusicVolume < 0.1 || rawMusicVolume > 1.0) {
+      throw new Error("背景音乐音量须为 0.1 到 1.0 之间的数字。");
+    }
+    const musicVolume = Math.round(rawMusicVolume * 100) / 100;
+    const audioFile = input.audioFile;
+    if (music === "upload" && (!(audioFile instanceof Blob) || !audioFile.size)) {
+      throw new Error("请提供非空的音频文件。");
+    }
+    if (music === "upload" && audioFile.size > maxAudioBytes) {
+      throw new Error("上传音乐最多 100 MB。");
+    }
+    return { music, musicStart, musicVolume, audioFile };
   }
 
   function autoDuration(text) {
@@ -45,65 +154,94 @@
     const title = textField(input.title, "标题", 100, true);
     const text = textField(input.text, "中文文案", 5000, true);
     const author = textField(input.author, "原作者", 160);
-    let url = textField(input.url, "原文链接", 2048);
-    if (url) {
-      let address;
-      try { address = new URL(url); } catch { throw new Error("请填写有效的原文链接。"); }
-      if (!["https:", "http:"].includes(address.protocol) || address.username || address.password) {
-        throw new Error("原文链接须为有效的 HTTPS 或 HTTP 链接。");
-      }
-      url = address.href;
-    }
+    const url = normalizeUrl(input.url);
     const kind = input.kind ?? "中文摘要编译";
     if (!kinds.includes(kind)) throw new Error(`文案类型须为${kinds.join("、")}之一。`);
-    const music = input.music ?? "builtin";
-    if (!musicOptions.includes(music)) throw new Error("背景音乐设置须为 builtin、none 或 upload。");
     const theme = input.theme ?? "night";
     if (!themes.includes(theme)) throw new Error("排版主题须为 night、paper 或 obsidian。");
     const fontSize = input.fontSize ?? "medium";
     if (!fontSizes.includes(fontSize)) throw new Error("正文字号须为 small、medium 或 large。");
     const bgMode = input.bgMode ?? "solid";
     if (!bgModes.includes(bgMode)) throw new Error("背景质感须为 solid 或 dynamic。");
-    const rawMusicStart = input.musicStart ?? 0;
-    if (typeof rawMusicStart === "boolean" || typeof rawMusicStart !== "number" ||
-        !Number.isFinite(rawMusicStart) || rawMusicStart < 0 || rawMusicStart > 3600) {
-      throw new Error("音乐起始秒数须为 0 到 3600 之间的数字。");
-    }
-    const musicStart = Math.round(rawMusicStart * 100) / 100;
-    const rawMusicVolume = input.musicVolume ?? 0.65;
-    if (typeof rawMusicVolume === "boolean" || typeof rawMusicVolume !== "number" ||
-        !Number.isFinite(rawMusicVolume) || rawMusicVolume < 0.1 || rawMusicVolume > 1.0) {
-      throw new Error("背景音乐音量须为 0.1 到 1.0 之间的数字。");
-    }
-    const musicVolume = Math.round(rawMusicVolume * 100) / 100;
     const requestedDuration = input.duration ?? 0;
     if (requestedDuration !== 0 &&
         (!Number.isInteger(requestedDuration) || requestedDuration < 15 || requestedDuration > 180)) {
       throw new Error("视频时长须为 15 到 180 秒的整数，或用 0 自动估算。");
     }
-    const audioFile = input.audioFile;
-    if (music === "upload" && (!(audioFile instanceof Blob) || !audioFile.size)) {
-      throw new Error("请提供非空的音频文件。");
+    const audio = normalizeAudioOptions(input);
+    const evidence = normalizeEvidence(input.evidence);
+    return {
+      title, text, author, url, kind, theme, fontSize, bgMode,
+      ...audio,
+      evidence,
+      duration: requestedDuration || autoDuration(text)
+    };
+  }
+
+  function normalizeThread(input) {
+    if (!input || typeof input !== "object" || Array.isArray(input)) {
+      throw new Error("请提供包含问题和回答的双语杂志对象。");
     }
-    if (music === "upload" && audioFile.size > maxAudioBytes) {
-      throw new Error("上传音乐最多 100 MB。");
+    const preset = input.preset ?? "quora-editorial";
+    if (!deckPresets.includes(preset)) {
+      throw new Error(`杂志主题须为 ${deckPresets.join("、")} 之一。`);
     }
-    let evidence;
-    if (input.evidence !== undefined) {
-      if (!input.evidence || typeof input.evidence !== "object" || Array.isArray(input.evidence)) {
-        throw new Error("来源证据须为 JSON 对象。");
+    const platform = textField(input.platform ?? "Quora", "平台名称", 40) || "Quora";
+    const community = textField(input.community ?? "Quora 高赞精选", "栏目/社区", 80);
+    const issue_tag = textField(input.issue_tag ?? "", "期号标签", 40);
+    const question_zh = textField(input.question_zh, "中文主标题", 100, true);
+    const question_en = textField(input.question_en ?? "", "英文原题", 300);
+    const question_author = textField(input.question_author ?? "", "提问者/来源标注", 100);
+    const upvotes = textField(input.upvotes == null ? "" : String(input.upvotes), "赞同数", 32);
+    const comments = textField(input.comments == null ? "" : String(input.comments), "评论数", 32);
+    const url = normalizeUrl(input.url);
+
+    if (!Array.isArray(input.answers) || input.answers.length < 1 || input.answers.length > 10) {
+      throw new Error("双语回答列表需包含 1 到 10 条回答。");
+    }
+    const answers = input.answers.map((item, idx) => {
+      if (!item || typeof item !== "object" || Array.isArray(item)) {
+        throw new Error(`第 ${idx + 1} 条回答格式不正确。`);
       }
-      try {
-        const json = JSON.stringify(input.evidence);
-        if (new TextEncoder().encode(json).length > 8192) throw new Error();
-        evidence = JSON.parse(json);
-        if (!evidence || typeof evidence !== "object" || Array.isArray(evidence)) throw new Error();
-      } catch {
-        throw new Error("来源证据须可转为 JSON 对象，大小不能超过 8 KB。");
+      const author = textField(item.author ?? "匿名答主", `第 ${idx + 1} 条答主`, 100) || "匿名答主";
+      const meta = textField(item.meta ?? "", `第 ${idx + 1} 条答主头衔`, 100);
+      const ansUpvotes = textField(item.upvotes == null ? "" : String(item.upvotes), `第 ${idx + 1} 条赞同数`, 32);
+      const en = textField(item.en ?? "", `第 ${idx + 1} 条英文内容`, 2500);
+      const zh = textField(item.zh ?? "", `第 ${idx + 1} 条中文翻译`, 2500);
+      if (!en && !zh) {
+        throw new Error(`第 ${idx + 1} 条回答至少填写英文原文或中文翻译。`);
       }
-    }
-    return { title, text, author, url, kind, music, musicStart, musicVolume, theme, fontSize, bgMode,
-      audioFile, evidence, duration: requestedDuration || autoDuration(text) };
+      const rawVocab = Array.isArray(item.vocab) ? item.vocab : [];
+      const vocab = [];
+      for (const v of rawVocab.slice(0, 3)) {
+        if (!v || typeof v !== "object") continue;
+        const phrase = textField(v.phrase ?? "", "地道表达短语", 80);
+        const meaning = textField(v.meaning ?? "", "地道表达释义", 160);
+        if (phrase) vocab.push({ phrase, meaning });
+      }
+      return { author, meta, upvotes: ansUpvotes, en, zh, vocab };
+    });
+
+    const ending_question = textField(input.ending_question ?? "", "尾卡互动提问", 300);
+    const cta_badge = textField(input.cta_badge ?? "QUORA · 每日双语视野", "尾卡徽章", 80) || "QUORA · 每日双语视野";
+    const cta_text = textField(
+      input.cta_text ?? "关注主页，每天 3 分钟读懂全球高赞问答 · 收藏复习地道英语表达",
+      "尾卡引导语",
+      300
+    ) || "关注主页，每天 3 分钟读懂全球高赞问答 · 收藏复习地道英语表达";
+
+    const exportVideo = input.exportVideo === undefined ? true : Boolean(input.exportVideo);
+    const audio = normalizeAudioOptions(input);
+    const evidence = normalizeEvidence(input.evidence);
+
+    return {
+      preset, platform, community, issue_tag,
+      question_zh, question_en, question_author, upvotes, comments, url,
+      answers, ending_question, cta_badge, cta_text,
+      exportVideo,
+      ...audio,
+      evidence
+    };
   }
 
   function markdownText(value) {
@@ -162,6 +300,98 @@
     return { video, cover, copy, notes, kit, seconds };
   }
 
+  async function generateThread(input, { onProgress } = {}) {
+    const spec = normalizeThread(input);
+    if (!window.QuoraRenderer || !window.QuoraRenderer.renderThreadDeck || !window.JSZip) {
+      throw new Error("双语杂志生成组件未加载，请刷新页面后重试。");
+    }
+
+    const report = (percent) => {
+      if (typeof onProgress === "function") onProgress(percent);
+    };
+    report(0);
+
+    const cardSpan = spec.exportVideo ? 40 : 90;
+    const { cards, cardLabels, cardDurations, cover } = await window.QuoraRenderer.renderThreadDeck(spec, (percent) => {
+      report(Math.min(cardSpan, Math.max(0, Number(percent) || 0) * cardSpan / 100));
+    });
+
+    let video = null;
+    let seconds = 0;
+    if (spec.exportVideo) {
+      const rendered = await window.QuoraRenderer.renderThreadVideo(
+        { ...spec, cardDurations },
+        cards,
+        (percent) => {
+          report(40 + Math.min(52, Math.max(0, Number(percent) || 0) * 0.52));
+        }
+      );
+      video = rendered.video;
+      seconds = rendered.seconds;
+    }
+
+    const plainTitle = stripHighlightMarkers(spec.question_zh).replace(/\s+/gu, " ").trim();
+    const notesLines = [
+      `# ${markdownText(plainTitle)}`,
+      "",
+      `- 平台与风格：${spec.platform} · ${spec.preset}`,
+      ...(spec.issue_tag ? [`- 栏目标签：${markdownText(spec.issue_tag)}`] : []),
+      ...(spec.question_en ? [`- 英文原题：${markdownText(spec.question_en)}`] : []),
+      ...(spec.url ? [`- 原文：<${spec.url}>`] : []),
+      `- 套图张数：${cards.length} 张（3:4）`,
+      ...(video ? [`- 翻页视频：${seconds} 秒（9:16 MP4）`] : []),
+      "",
+      "## 互动引导与标签",
+      "",
+      ...(spec.ending_question ? [markdownText(stripHighlightMarkers(spec.ending_question)), ""] : []),
+      markdownText(spec.cta_text),
+      "",
+      "#Quora高赞 #外网讨论 #信息差 #日常英语 #英文学习 #个人成长",
+      "",
+      "## 答主署名与双语内容",
+      ""
+    ];
+    spec.answers.forEach((ans, idx) => {
+      notesLines.push(`### ${idx + 1}. ${markdownText(ans.author)}${ans.upvotes ? `（▲ ${markdownText(ans.upvotes)}）` : ""}`);
+      if (ans.en) notesLines.push("", markdownText(stripHighlightMarkers(ans.en)));
+      if (ans.zh) notesLines.push("", markdownText(stripHighlightMarkers(ans.zh)));
+      if (ans.vocab?.length) {
+        notesLines.push("", "地道表达：" + ans.vocab.map(v => `${v.phrase}（${v.meaning}）`).join("；"));
+      }
+      notesLines.push("");
+    });
+    const notesText = notesLines.join("\n");
+    const notes = new Blob([notesText], { type: "text/markdown;charset=utf-8" });
+
+    const source = {
+      preset: spec.preset,
+      platform: spec.platform,
+      community: spec.community,
+      issue_tag: spec.issue_tag,
+      question_zh: spec.question_zh,
+      question_en: spec.question_en,
+      url: spec.url,
+      answers: spec.answers,
+      ...(spec.evidence === undefined ? {} : { evidence: spec.evidence })
+    };
+
+    const zip = new window.JSZip();
+    cards.forEach((blob, idx) => {
+      const cardName = `cards/card-${String(idx + 1).padStart(2, "0")}.png`;
+      zip.file(cardName, blob, { compression: "STORE" });
+    });
+    if (video) zip.file("final.mp4", video, { compression: "STORE" });
+    zip.file("publish.md", notesText, { compression: "DEFLATE" });
+    zip.file("source.json", JSON.stringify(source, null, 2) + "\n", { compression: "DEFLATE" });
+
+    const kitStart = spec.exportVideo ? 92 : 90;
+    const kit = await zip.generateAsync({ type: "blob" }, ({ percent }) => {
+      report(kitStart + percent * (99 - kitStart) / 100);
+    });
+    report(100);
+    return { cards, cardLabels, cover, video, notes, kit, seconds };
+  }
+
   const GUIDE = [
     "【Quora Studio 短视频爆款文案与参数规范（Muse Bot 必读）】",
     "",
@@ -193,19 +423,54 @@
     "     换作你在终面现场突然内急，会选择硬憋到底，还是坦然提出？"
   ].join("\n");
 
-  window.QuoraStudio = Object.freeze({ generate, GUIDE });
+  const THREAD_GUIDE = [
+    "【Quora Studio V2 双语杂志卡片 & 9:16 翻页视频规范（小红书/抖音主推 · Muse Bot 必读）】",
+    "",
+    "1. 选题与涨粉变现结构（1 个痛点高共鸣问题 + 3–6 条递进神回复）：",
+    "   - 卡片 1（封面）：杂志风中文提问标题（含 1 处 **荧光高亮**）+ 英文原题卡片 + 真实赞同/评论数（严禁编造虚假点赞数，无数据时留空）。",
+    "   - 卡片 2（第 1 条回复·黄金钩子）：放全篇最简短犀利的 2 句回复，3 秒抓住注意力。",
+    "   - 中间卡片（第 2–4 条回复）：认知反差、行业内幕或扎实方法论，用 `vocab`（1–3 个地道表达 short phrase + meaning）提升「收藏率」。",
+    "   - 最后一条回复：放有画面感或情感共鸣的真实故事（较长回复会自动拆分为 EN+地道表达卡 与 ZH精译卡，绝不缩字或裁切）。",
+    "   - 尾卡（互动转化）：用 `ending_question` 抛出评论区站队提问，搭配 `cta_badge` + `cta_text` 引导关注与收藏。",
+    "",
+    "2. **荧光高亮**（荧光笔划线 / 胶囊效果）规则：",
+    "   - 英文 `en` 中用 `**...**` 标出 1–2 个最核心的地道表达或金句短语（2–8 个英文词）。",
+    "   - 中文 `zh` 中用 `**...**` 标出 1–2 处核心反转或金句（严格 8–22 个汉字）。",
+    "   - 严禁整段用 `**...**` 包裹，严禁跨换行（`**不能\\n换行**`），严禁编造原文不存在的数据或剧情。",
+    "",
+    "3. 推荐参数（调用 `window.QuoraStudio.generateThread(input)` 或填写网页表单）：",
+    "   - `preset`: 默认 `\"quora-editorial\"`（可选 `\"ivory-ink\"` / `\"noir-gold\"` / `\"reddit-flame\"`）",
+    "   - `platform`: `\"Quora\"` 或 `\"Reddit\"`，搭配 `community`（如 `\"Quora 高赞精选\"`）与 `issue_tag`",
+    "   - `exportVideo`: `true`（同时导出 3:4 套图 PNG + 9:16 翻页 MP4 + `publish.md` + `source.json` ZIP 包）",
+    "   - `music`: `\"builtin\"` 或 `\"upload\"`（支持 `musicStart`, `musicVolume`）"
+  ].join("\n");
+
+  window.QuoraStudio = Object.freeze({ generate, generateThread, GUIDE, THREAD_GUIDE });
 
   const byId = (id) => document.getElementById(id);
+  let activeWorkMode = "deck";
+
+  const threadPromptEl = byId("thread-prompt-text");
+  if (threadPromptEl) threadPromptEl.textContent = THREAD_GUIDE;
   const botPromptEl = byId("bot-prompt-text");
   if (botPromptEl) botPromptEl.textContent = GUIDE;
+
+  function activeBotGuideText() {
+    if (byId("deck-panel") || byId("thread-prompt-text")) {
+      return activeWorkMode === "scroll" ? GUIDE : THREAD_GUIDE;
+    }
+    return GUIDE;
+  }
+
   const copyBotBtn = byId("copy-bot-prompt");
   if (copyBotBtn) {
     copyBotBtn.addEventListener("click", async () => {
+      const textToCopy = activeBotGuideText();
       const copyStatus = byId("copy-bot-status");
       let copied = false;
       try {
         if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
-          await navigator.clipboard.writeText(GUIDE);
+          await navigator.clipboard.writeText(textToCopy);
           copied = true;
         }
       } catch {
@@ -213,7 +478,7 @@
       }
       if (!copied && typeof document.execCommand === "function") {
         const area = document.createElement("textarea");
-        area.value = GUIDE;
+        area.value = textToCopy;
         area.setAttribute("readonly", "");
         area.style.position = "fixed";
         area.style.opacity = "0";
@@ -234,68 +499,10 @@
     });
   }
 
-  const form = byId("studio-form");
-  if (!form) return;
-  const fields = { title: byId("title"), text: byId("copy"), author: byId("author"),
-    url: byId("url"), kind: byId("kind"), music: byId("music"), duration: byId("duration"),
-    theme: byId("theme"), fontSize: byId("font-size"), bgMode: byId("bg-mode"),
-    musicStart: byId("music-start"), musicVolume: byId("music-volume") };
-  const status = byId("status");
-  const progress = byId("progress");
-  const preview = byId("preview");
-  const phone = preview.closest(".phone");
-  const player = byId("player");
-  const musicPreview = byId("music-preview");
-  const musicFileInput = byId("music-file");
-  const downloads = byId("downloads");
-  const downloadIds = { kit: "download-kit", video: "download-video", cover: "download-cover",
-    copy: "download-copy", notes: "download-notes" };
-  const defaultFilenames = { kit: "publish-kit.zip", video: "final.mp4", cover: "cover.png",
-    copy: "copy.txt", notes: "publish.md" };
-  let objectUrls = [];
-  let musicPreviewUrl = null;
-  let generating = false;
-
-  function safeSlug(title) {
-    const clean = (title || "").trim()
-      .replace(/[\\/:*?"<>|\u0000-\u001f]+/g, "-")
-      .replace(/\s+/g, "-")
-      .replace(/-+/g, "-")
-      .replace(/^[.-]+|[.-]+$/g, "");
-    return Array.from(clean).slice(0, 40).join("");
-  }
-
-  function readFields() {
-    const input = Object.fromEntries(Object.entries(fields).map(([key, field]) => [key, field.value]));
-    return {
-      ...input,
-      duration: input.duration === "" ? 0 : Number(input.duration),
-      musicStart: input.musicStart === "" ? 0 : Number(input.musicStart),
-      musicVolume: input.musicVolume === "" ? 0.65 : Number(input.musicVolume)
-    };
-  }
-
-  function fillFields(input) {
-    for (const [key, field] of Object.entries(fields)) {
-      if (!Object.hasOwn(input, key)) continue;
-      if (key === "theme") field.value = themes.includes(input[key]) ? input[key] : "night";
-      else if (key === "fontSize") field.value = fontSizes.includes(input[key]) ? input[key] : "medium";
-      else if (key === "bgMode") field.value = bgModes.includes(input[key]) ? input[key] : "solid";
-      else if (key === "musicStart") {
-        const val = Number(input[key]);
-        field.value = Number.isFinite(val) && val >= 0 && val <= 3600 ? String(val) : "0";
-      } else if (key === "musicVolume") {
-        const val = String(input[key]);
-        field.value = musicVolumes.includes(val) ? val : "0.65";
-      } else {
-        field.value = input[key] || "";
-      }
-    }
-  }
-
-  function renderHighlightedPreview(container, text) {
+  function renderHighlightedNodes(container, text, fallback = "") {
+    if (!container) return;
     container.textContent = "";
-    const source = text.trim() || "文案将以浅色文字从下向上滚动。";
+    const source = (text || "").trim() || fallback;
     const regex = /\*\*([^*\n]+)\*\*/g;
     let lastIndex = 0;
     let match;
@@ -314,146 +521,658 @@
     }
   }
 
-  function refresh() {
-    const { title, text, duration, music, theme, fontSize, bgMode } = readFields();
-    byId("count").textContent = `${codePointLength(stripHighlightMarkers(text))} / 5000 字`;
-    byId("estimate").textContent = duration ? "" : `自动估算约 ${autoDuration(text)} 秒`;
-    byId("preview-title").textContent = title.trim() || "视频标题";
-    renderHighlightedPreview(byId("preview-copy"), text);
-    const activeTheme = themes.includes(theme) ? theme : "night";
-    const activeFontSize = fontSizes.includes(fontSize) ? fontSize : "medium";
-    const activeBgMode = bgModes.includes(bgMode) ? bgMode : "solid";
-    preview.dataset.theme = activeTheme;
-    preview.dataset.fontSize = activeFontSize;
-    preview.dataset.bgMode = activeBgMode;
-    if (phone) phone.dataset.theme = activeTheme;
-    byId("upload-row").hidden = music !== "upload";
-    musicFileInput.required = music === "upload";
-    if (music !== "upload" && musicPreview) musicPreview.pause();
+  function safeSlug(title) {
+    const clean = (title || "").trim()
+      .replace(/[\\/:*?"<>|\u0000-\u001f]+/g, "-")
+      .replace(/\s+/g, "-")
+      .replace(/-+/g, "-")
+      .replace(/^[.-]+|[.-]+$/g, "");
+    return Array.from(clean).slice(0, 40).join("");
   }
 
-  function syncMusicPreview() {
-    if (!musicPreview) return;
-    if (musicPreviewUrl) {
-      URL.revokeObjectURL(musicPreviewUrl);
-      musicPreviewUrl = null;
-    }
-    const file = musicFileInput?.files?.[0];
-    if (file) {
-      musicPreviewUrl = URL.createObjectURL(file);
-      musicPreview.src = musicPreviewUrl;
-      musicPreview.hidden = false;
-    } else {
-      musicPreview.pause();
-      musicPreview.removeAttribute("src");
-      musicPreview.load();
-      musicPreview.hidden = true;
-    }
-  }
-
-  function saveDraft() {
-    try {
-      localStorage.setItem(draftKey, JSON.stringify(readFields()));
-      byId("draft-status").textContent = "草稿已保存在当前浏览器";
-    } catch {
-      byId("draft-status").textContent = "当前浏览器无法保存草稿";
-    }
-  }
-
-  function clearResult() {
-    if (downloads.hidden) return;
-    downloads.hidden = true;
-    status.textContent = "";
-    status.classList.remove("error");
-    player.pause();
-    player.removeAttribute("src");
-    player.load();
-    objectUrls.forEach((url) => URL.revokeObjectURL(url));
-    objectUrls = [];
-    for (const id of Object.values(downloadIds)) byId(id).removeAttribute("href");
-  }
-
-  function showDraftPreview() {
-    clearResult();
-    player.hidden = true;
-    preview.hidden = false;
-    byId("preview-label").textContent = "排版预览";
-  }
-
-  try {
-    const draft = JSON.parse(localStorage.getItem(draftKey));
-    if (draft && typeof draft === "object") {
-      fillFields(draft);
-      byId("source").open = Boolean(draft.author || draft.url || draft.kind !== kinds[0]);
-    }
-  } catch {
-    byId("draft-status").textContent = "当前浏览器无法读取草稿";
-  }
-  refresh();
-
-  form.addEventListener("invalid", (event) => {
-    const section = event.target.closest("details");
-    if (section) section.open = true;
-  }, true);
-
-  form.addEventListener("input", () => {
-    refresh();
-    saveDraft();
-    showDraftPreview();
-  });
-  musicFileInput?.addEventListener("change", () => {
-    syncMusicPreview();
-  });
-  byId("music-use-current")?.addEventListener("click", () => {
-    if (!musicPreview) return;
-    fields.musicStart.value = String(Number((musicPreview.currentTime || 0).toFixed(1)));
-    refresh();
-    saveDraft();
-    showDraftPreview();
-  });
-  byId("sample").addEventListener("click", () => {
-    fillFields({ ...example, duration: 0, url: "", author: "" });
-    byId("source").open = true;
-    refresh();
-    saveDraft();
-    showDraftPreview();
-  });
-  form.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    if (generating) return;
-    generating = true;
-    const input = { ...readFields(), audioFile: byId("music-file").files[0] };
-    const fieldset = byId("studio-fields");
-    fieldset.disabled = true;
-    showDraftPreview();
-    status.classList.remove("error");
-    status.textContent = "正在生成...";
-    progress.hidden = false;
-    progress.value = 0;
-    try {
-      const result = await generate(input, { onProgress: (percent) => { progress.value = percent; } });
-      const slug = safeSlug(input.title);
-      for (const [key, id] of Object.entries(downloadIds)) {
-        const url = URL.createObjectURL(result[key]);
-        objectUrls.push(url);
-        const link = byId(id);
-        link.href = url;
-        link.download = slug ? `${slug}-${defaultFilenames[key]}` : defaultFilenames[key];
+  function bindAudioPreview(fileInput, audioEl, startInput, useCurrentBtn, onUpdate) {
+    let previewUrl = null;
+    const sync = () => {
+      if (!audioEl) return;
+      if (previewUrl) {
+        URL.revokeObjectURL(previewUrl);
+        previewUrl = null;
       }
-      player.src = byId("download-video").href;
-      player.hidden = false;
-      preview.hidden = true;
-      byId("preview-label").textContent = "成片预览";
-      downloads.hidden = false;
-      status.textContent = `已生成 ${result.seconds} 秒的视频和发布包。`;
-    } catch (error) {
-      status.classList.add("error");
-      status.textContent = error.message || "生成失败，请检查设置后重试。";
-    } finally {
-      progress.hidden = true;
-      fieldset.disabled = false;
-      generating = false;
-    }
-  });
-})();
+      const file = fileInput?.files?.[0];
+      if (file) {
+        previewUrl = URL.createObjectURL(file);
+        audioEl.src = previewUrl;
+        audioEl.hidden = false;
+      } else {
+        audioEl.pause();
+        audioEl.removeAttribute("src");
+        audioEl.load();
+        audioEl.hidden = true;
+      }
+    };
+    fileInput?.addEventListener("change", sync);
+    useCurrentBtn?.addEventListener("click", () => {
+      if (!audioEl || !startInput) return;
+      startInput.value = String(Number((audioEl.currentTime || 0).toFixed(1)));
+      onUpdate();
+    });
+    return sync;
+  }
 
+  const form = byId("studio-form");
+  const deckForm = byId("deck-form");
+  if (!form && !deckForm) return;
+
+  // --- Classic Scroll Studio Controller ---
+  if (form) {
+    const fields = { title: byId("title"), text: byId("copy"), author: byId("author"),
+      url: byId("url"), kind: byId("kind"), music: byId("music"), duration: byId("duration"),
+      theme: byId("theme"), fontSize: byId("font-size"), bgMode: byId("bg-mode"),
+      musicStart: byId("music-start"), musicVolume: byId("music-volume") };
+    const status = byId("status");
+    const progress = byId("progress");
+    const preview = byId("preview");
+    const phone = preview.closest(".phone");
+    const player = byId("player");
+    const musicPreview = byId("music-preview");
+    const musicFileInput = byId("music-file");
+    const downloads = byId("downloads");
+    const downloadIds = { kit: "download-kit", video: "download-video", cover: "download-cover",
+      copy: "download-copy", notes: "download-notes" };
+    const defaultFilenames = { kit: "publish-kit.zip", video: "final.mp4", cover: "cover.png",
+      copy: "copy.txt", notes: "publish.md" };
+    let objectUrls = [];
+    let generating = false;
+
+    const readFields = () => {
+      const input = Object.fromEntries(Object.entries(fields).map(([key, field]) => [key, field.value]));
+      return {
+        ...input,
+        duration: input.duration === "" ? 0 : Number(input.duration),
+        musicStart: input.musicStart === "" ? 0 : Number(input.musicStart),
+        musicVolume: input.musicVolume === "" ? 0.65 : Number(input.musicVolume)
+      };
+    };
+
+    const fillFields = (input) => {
+      for (const [key, field] of Object.entries(fields)) {
+        if (!Object.hasOwn(input, key)) continue;
+        if (key === "theme") field.value = themes.includes(input[key]) ? input[key] : "night";
+        else if (key === "fontSize") field.value = fontSizes.includes(input[key]) ? input[key] : "medium";
+        else if (key === "bgMode") field.value = bgModes.includes(input[key]) ? input[key] : "solid";
+        else if (key === "musicStart") {
+          const val = Number(input[key]);
+          field.value = Number.isFinite(val) && val >= 0 && val <= 3600 ? String(val) : "0";
+        } else if (key === "musicVolume") {
+          const val = String(input[key]);
+          field.value = musicVolumes.includes(val) ? val : "0.65";
+        } else {
+          field.value = input[key] || "";
+        }
+      }
+    };
+
+    const refresh = () => {
+      const { title, text, duration, music, theme, fontSize, bgMode } = readFields();
+      byId("count").textContent = `${codePointLength(stripHighlightMarkers(text))} / 5000 字`;
+      byId("estimate").textContent = duration ? "" : `自动估算约 ${autoDuration(text)} 秒`;
+      byId("preview-title").textContent = title.trim() || "视频标题";
+      renderHighlightedNodes(byId("preview-copy"), text, "文案将以浅色文字从下向上滚动。");
+      const activeTheme = themes.includes(theme) ? theme : "night";
+      const activeFontSize = fontSizes.includes(fontSize) ? fontSize : "medium";
+      const activeBgMode = bgModes.includes(bgMode) ? bgMode : "solid";
+      preview.dataset.theme = activeTheme;
+      preview.dataset.fontSize = activeFontSize;
+      preview.dataset.bgMode = activeBgMode;
+      if (phone) phone.dataset.theme = activeTheme;
+      byId("upload-row").hidden = music !== "upload";
+      musicFileInput.required = music === "upload";
+      if (music !== "upload" && musicPreview) musicPreview.pause();
+    };
+
+    const saveDraft = () => {
+      try {
+        localStorage.setItem(draftKey, JSON.stringify(readFields()));
+        byId("draft-status").textContent = "草稿已保存在当前浏览器";
+      } catch {
+        byId("draft-status").textContent = "当前浏览器无法保存草稿";
+      }
+    };
+
+    const clearResult = () => {
+      if (downloads.hidden) return;
+      downloads.hidden = true;
+      status.textContent = "";
+      status.classList.remove("error");
+      player.pause();
+      player.removeAttribute("src");
+      player.load();
+      objectUrls.forEach((url) => URL.revokeObjectURL(url));
+      objectUrls = [];
+      for (const id of Object.values(downloadIds)) byId(id).removeAttribute("href");
+    };
+
+    const showDraftPreview = () => {
+      clearResult();
+      player.hidden = true;
+      preview.hidden = false;
+      byId("preview-label").textContent = "排版预览";
+    };
+
+    try {
+      const draft = JSON.parse(localStorage.getItem(draftKey));
+      if (draft && typeof draft === "object") {
+        fillFields(draft);
+        byId("source").open = Boolean(draft.author || draft.url || draft.kind !== kinds[0]);
+      }
+    } catch {
+      byId("draft-status").textContent = "当前浏览器无法读取草稿";
+    }
+    refresh();
+
+    bindAudioPreview(musicFileInput, musicPreview, fields.musicStart, byId("music-use-current"), () => {
+      refresh();
+      saveDraft();
+      showDraftPreview();
+    });
+
+    form.addEventListener("invalid", (event) => {
+      const section = event.target.closest("details");
+      if (section) section.open = true;
+    }, true);
+    form.addEventListener("input", () => {
+      refresh();
+      saveDraft();
+      showDraftPreview();
+    });
+    byId("sample").addEventListener("click", () => {
+      fillFields({ ...example, duration: 0, url: "", author: "" });
+      byId("source").open = true;
+      refresh();
+      saveDraft();
+      showDraftPreview();
+    });
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (generating) return;
+      generating = true;
+      const input = { ...readFields(), audioFile: musicFileInput.files[0] };
+      const fieldset = byId("studio-fields");
+      fieldset.disabled = true;
+      showDraftPreview();
+      status.classList.remove("error");
+      status.textContent = "正在生成...";
+      progress.hidden = false;
+      progress.value = 0;
+      try {
+        const result = await generate(input, { onProgress: (percent) => { progress.value = percent; } });
+        const slug = safeSlug(input.title);
+        for (const [key, id] of Object.entries(downloadIds)) {
+          const url = URL.createObjectURL(result[key]);
+          objectUrls.push(url);
+          const link = byId(id);
+          link.href = url;
+          link.download = slug ? `${slug}-${defaultFilenames[key]}` : defaultFilenames[key];
+        }
+        player.src = byId("download-video").href;
+        player.hidden = false;
+        preview.hidden = true;
+        byId("preview-label").textContent = "成片预览";
+        downloads.hidden = false;
+        status.textContent = `已生成 ${result.seconds} 秒的视频和发布包。`;
+      } catch (error) {
+        status.classList.add("error");
+        status.textContent = error.message || "生成失败，请检查设置后重试。";
+      } finally {
+        progress.hidden = true;
+        fieldset.disabled = false;
+        generating = false;
+      }
+    });
+  }
+
+  // --- V2 Bilingual Magazine Deck Controller ---
+  if (deckForm) {
+    const deckFields = {
+      preset: byId("deck-preset"),
+      platform: byId("deck-platform"),
+      community: byId("deck-community"),
+      issue_tag: byId("deck-issue-tag"),
+      question_zh: byId("deck-question-zh"),
+      question_en: byId("deck-question-en"),
+      question_author: byId("deck-question-author"),
+      upvotes: byId("deck-upvotes"),
+      comments: byId("deck-comments"),
+      url: byId("deck-url"),
+      ending_question: byId("deck-ending-question"),
+      cta_badge: byId("deck-cta-badge"),
+      cta_text: byId("deck-cta-text"),
+      music: byId("deck-music"),
+      musicStart: byId("deck-music-start"),
+      musicVolume: byId("deck-music-volume")
+    };
+    const deckExportVideoEl = byId("deck-export-video");
+    const deckAnswersBox = byId("deck-answers");
+    const deckMusicFile = byId("deck-music-file");
+    const deckMusicPreview = byId("deck-music-preview");
+    const deckPreviewEl = byId("deck-preview");
+    const deckPhone = byId("deck-phone");
+    const deckPlayer = byId("deck-player");
+    const deckStatus = byId("deck-status");
+    const deckProgress = byId("deck-progress");
+    const deckDownloads = byId("deck-downloads");
+    const deckGallery = byId("deck-gallery");
+
+    let deckAnswersState = structuredClone(deckExample.answers);
+    let previewCardIndex = 0;
+    let deckObjectUrls = [];
+    let deckGenerating = false;
+
+    const parseVocabLines = (raw) => {
+      const list = [];
+      for (const line of (raw || "").split(/\r?\n/)) {
+        const clean = line.trim();
+        if (!clean) continue;
+        const eqIdx = clean.search(/[=：:—]/);
+        if (eqIdx > 0) {
+          list.push({
+            phrase: clean.slice(0, eqIdx).trim(),
+            meaning: clean.slice(eqIdx + 1).replace(/^[=：:—\s]+/, "").trim()
+          });
+        } else {
+          list.push({ phrase: clean, meaning: "" });
+        }
+        if (list.length >= 3) break;
+      }
+      return list;
+    };
+
+    const formatVocabLines = (vocab) =>
+      (Array.isArray(vocab) ? vocab : [])
+        .map(v => (v.meaning ? `${v.phrase} = ${v.meaning}` : v.phrase))
+        .join("\n");
+
+    const renderAnswerEditors = () => {
+      deckAnswersBox.textContent = "";
+      deckAnswersState.forEach((ans, idx) => {
+        const card = document.createElement("div");
+        card.className = "answer-editor";
+
+        const head = document.createElement("div");
+        head.className = "label-row";
+        const title = document.createElement("strong");
+        title.textContent = `回答 ${idx + 1}`;
+        head.appendChild(title);
+        if (deckAnswersState.length > 1) {
+          const removeBtn = document.createElement("button");
+          removeBtn.type = "button";
+          removeBtn.className = "text-button";
+          removeBtn.textContent = "删除";
+          removeBtn.addEventListener("click", () => {
+            deckAnswersState.splice(idx, 1);
+            renderAnswerEditors();
+            refreshDeck();
+            saveDeckDraft();
+            showDeckDraftPreview();
+          });
+          head.appendChild(removeBtn);
+        }
+        card.appendChild(head);
+
+        const row = document.createElement("div");
+        row.className = "options answer-meta-grid";
+        const makeInput = (labelText, value, placeholder, onChange) => {
+          const wrap = document.createElement("div");
+          const lbl = document.createElement("label");
+          lbl.textContent = labelText;
+          const inp = document.createElement("input");
+          inp.value = value || "";
+          inp.placeholder = placeholder;
+          inp.addEventListener("input", () => onChange(inp.value));
+          wrap.append(lbl, inp);
+          return wrap;
+        };
+        row.append(
+          makeInput("答主", ans.author, "如 Rohan Kamath", (v) => { ans.author = v; }),
+          makeInput("头衔 / 身份", ans.meta, "如 资深工程师", (v) => { ans.meta = v; }),
+          makeInput("赞同数（留空不显示）", ans.upvotes, "如 19.7K", (v) => { ans.upvotes = v; })
+        );
+        card.appendChild(row);
+
+        const makeArea = (labelText, value, rows, placeholder, onChange) => {
+          const lbl = document.createElement("label");
+          lbl.textContent = labelText;
+          const ta = document.createElement("textarea");
+          ta.rows = rows;
+          ta.className = "compact-textarea";
+          ta.value = value || "";
+          ta.placeholder = placeholder;
+          ta.addEventListener("input", () => onChange(ta.value));
+          card.append(lbl, ta);
+        };
+        makeArea("英文原文（用 **...** 高亮核心表达）", ans.en, 3, "粘贴英文高赞回答…", (v) => { ans.en = v; });
+        makeArea("中文精译（用 **...** 高亮 8–22 字金句）", ans.zh, 3, "粘贴中文翻译…", (v) => { ans.zh = v; });
+        makeArea(
+          "地道表达笔记（每行一条：短语 = 释义，最多 3 条）",
+          formatVocabLines(ans.vocab),
+          2,
+          "speak up for oneself = 为自己发声",
+          (v) => { ans.vocab = parseVocabLines(v); }
+        );
+
+        deckAnswersBox.appendChild(card);
+      });
+    };
+
+    const readDeckFields = () => {
+      const raw = Object.fromEntries(Object.entries(deckFields).map(([k, f]) => [k, f.value]));
+      return {
+        ...raw,
+        musicStart: raw.musicStart === "" ? 0 : Number(raw.musicStart),
+        musicVolume: raw.musicVolume === "" ? 0.65 : Number(raw.musicVolume),
+        exportVideo: Boolean(deckExportVideoEl?.checked),
+        answers: structuredClone(deckAnswersState)
+      };
+    };
+
+    const fillDeckFields = (input) => {
+      for (const [key, field] of Object.entries(deckFields)) {
+        if (!Object.hasOwn(input, key)) continue;
+        if (key === "preset") field.value = deckPresets.includes(input[key]) ? input[key] : "quora-editorial";
+        else if (key === "music") field.value = musicOptions.includes(input[key]) ? input[key] : "builtin";
+        else if (key === "musicStart") {
+          const val = Number(input[key]);
+          field.value = Number.isFinite(val) && val >= 0 && val <= 3600 ? String(val) : "0";
+        } else if (key === "musicVolume") {
+          const val = String(input[key]);
+          field.value = musicVolumes.includes(val) ? val : "0.65";
+        } else {
+          field.value = input[key] || "";
+        }
+      }
+      if (deckExportVideoEl && Object.hasOwn(input, "exportVideo")) {
+        deckExportVideoEl.checked = Boolean(input.exportVideo);
+      }
+      if (Array.isArray(input.answers) && input.answers.length) {
+        deckAnswersState = structuredClone(input.answers);
+      }
+      renderAnswerEditors();
+    };
+
+    const renderDeckCardPreview = (spec) => {
+      const total = spec.answers.length + 2;
+      previewCardIndex = Math.max(0, Math.min(total - 1, previewCardIndex));
+      const activePreset = deckPresets.includes(spec.preset) ? spec.preset : "quora-editorial";
+      deckPreviewEl.dataset.preset = activePreset;
+      if (deckPhone) deckPhone.dataset.preset = activePreset;
+      byId("deck-page-info").textContent = `${previewCardIndex + 1} / ${total}`;
+
+      deckPreviewEl.textContent = "";
+      const mast = document.createElement("div");
+      mast.className = "deck-pv-mast";
+      const plat = (spec.platform || "Quora").trim() || "Quora";
+      mast.textContent = plat.toLowerCase() === "reddit" ? "R · REDDIT DIGEST" : `${plat.charAt(0).toUpperCase()} · ${plat.toUpperCase()} DIGEST`;
+      if (spec.issue_tag) {
+        const tag = document.createElement("span");
+        tag.className = "deck-pv-tag";
+        tag.textContent = spec.issue_tag;
+        mast.appendChild(tag);
+      }
+      deckPreviewEl.appendChild(mast);
+
+      if (previewCardIndex === 0) {
+        deckPreviewEl.dataset.kind = "cover";
+        const h = document.createElement("h2");
+        h.className = "deck-pv-title";
+        renderHighlightedNodes(h, spec.question_zh, "双语杂志主标题");
+        deckPreviewEl.appendChild(h);
+
+        const card = document.createElement("div");
+        card.className = "deck-pv-card";
+        const meta = document.createElement("div");
+        meta.className = "deck-pv-muted";
+        meta.textContent = [spec.community, spec.question_author].filter(Boolean).join(" · ") || "VERIFIED THREAD";
+        const en = document.createElement("p");
+        en.className = "deck-pv-en";
+        en.textContent = spec.question_en || "English prompt appears here.";
+        const stats = document.createElement("div");
+        stats.className = "deck-pv-muted";
+        const st = [spec.upvotes && `赞同 ${spec.upvotes}`, spec.comments && `评论 ${spec.comments}`].filter(Boolean).join(" · ");
+        stats.textContent = st || "VERIFIED THREAD · 双语精读";
+        card.append(meta, en, stats);
+        deckPreviewEl.appendChild(card);
+      } else if (previewCardIndex === total - 1) {
+        deckPreviewEl.dataset.kind = "closing";
+        const eq = document.createElement("h2");
+        eq.className = "deck-pv-title";
+        renderHighlightedNodes(eq, spec.ending_question, "如果是你，你会怎么选？评论区聊聊");
+        const cta = document.createElement("div");
+        cta.className = "deck-pv-card";
+        const badge = document.createElement("span");
+        badge.className = "deck-pv-tag";
+        badge.textContent = spec.cta_badge || "QUORA · 每日双语视野";
+        const txt = document.createElement("p");
+        txt.className = "deck-pv-zh";
+        txt.textContent = spec.cta_text || "关注主页，每天 3 分钟读懂全球高赞问答";
+        cta.append(badge, txt);
+        deckPreviewEl.append(eq, cta);
+      } else {
+        deckPreviewEl.dataset.kind = "answer";
+        const ans = spec.answers[previewCardIndex - 1] || {};
+        const card = document.createElement("div");
+        card.className = "deck-pv-card";
+        const author = document.createElement("div");
+        author.className = "deck-pv-author";
+        author.textContent = `${ans.author || "匿名答主"}${ans.upvotes ? ` · ▲ ${ans.upvotes}` : ""}`;
+        card.appendChild(author);
+        if (ans.en) {
+          const en = document.createElement("p");
+          en.className = "deck-pv-en deck-pv-quote";
+          renderHighlightedNodes(en, ans.en);
+          card.appendChild(en);
+        }
+        if (ans.zh) {
+          const zh = document.createElement("p");
+          zh.className = "deck-pv-zh";
+          renderHighlightedNodes(zh, ans.zh);
+          card.appendChild(zh);
+        }
+        if (Array.isArray(ans.vocab) && ans.vocab.length) {
+          const box = document.createElement("div");
+          box.className = "deck-pv-vocab";
+          box.textContent = ans.vocab.map(v => (v.meaning ? `${v.phrase} — ${v.meaning}` : v.phrase)).join("\n");
+          card.appendChild(box);
+        }
+        deckPreviewEl.appendChild(card);
+      }
+    };
+
+    const refreshDeck = () => {
+      const spec = readDeckFields();
+      byId("deck-upload-row").hidden = spec.music !== "upload";
+      deckMusicFile.required = spec.music === "upload";
+      if (spec.music !== "upload" && deckMusicPreview) deckMusicPreview.pause();
+      renderDeckCardPreview(spec);
+    };
+
+    const saveDeckDraft = () => {
+      try {
+        localStorage.setItem(deckDraftKey, JSON.stringify(readDeckFields()));
+        byId("deck-draft-status").textContent = "草稿已保存在当前浏览器";
+      } catch {
+        byId("deck-draft-status").textContent = "当前浏览器无法保存草稿";
+      }
+    };
+
+    const clearDeckResult = () => {
+      if (deckDownloads.hidden) return;
+      deckDownloads.hidden = true;
+      deckGallery.textContent = "";
+      deckStatus.textContent = "";
+      deckStatus.classList.remove("error");
+      deckPlayer.pause();
+      deckPlayer.removeAttribute("src");
+      deckPlayer.load();
+      deckObjectUrls.forEach((url) => URL.revokeObjectURL(url));
+      deckObjectUrls = [];
+      for (const id of ["deck-download-kit", "deck-download-video", "deck-download-notes"]) {
+        byId(id).removeAttribute("href");
+      }
+    };
+
+    const showDeckDraftPreview = () => {
+      clearDeckResult();
+      deckPlayer.hidden = true;
+      deckPreviewEl.hidden = false;
+      byId("deck-preview-label").textContent = "3:4 杂志卡片预览";
+    };
+
+    try {
+      const savedDeck = JSON.parse(localStorage.getItem(deckDraftKey));
+      if (savedDeck && typeof savedDeck === "object") {
+        fillDeckFields(savedDeck);
+      } else {
+        fillDeckFields(deckExample);
+      }
+    } catch {
+      fillDeckFields(deckExample);
+    }
+    refreshDeck();
+
+    bindAudioPreview(deckMusicFile, deckMusicPreview, deckFields.musicStart, byId("deck-music-use-current"), () => {
+      refreshDeck();
+      saveDeckDraft();
+      showDeckDraftPreview();
+    });
+
+    byId("deck-prev")?.addEventListener("click", () => {
+      previewCardIndex = Math.max(0, previewCardIndex - 1);
+      refreshDeck();
+    });
+    byId("deck-next")?.addEventListener("click", () => {
+      previewCardIndex++;
+      refreshDeck();
+    });
+    byId("deck-add-answer")?.addEventListener("click", () => {
+      if (deckAnswersState.length >= 10) return;
+      deckAnswersState.push({ author: "", meta: "", upvotes: "", en: "", zh: "", vocab: [] });
+      renderAnswerEditors();
+      previewCardIndex = deckAnswersState.length;
+      refreshDeck();
+      saveDeckDraft();
+      showDeckDraftPreview();
+    });
+    byId("deck-sample")?.addEventListener("click", () => {
+      fillDeckFields(deckExample);
+      previewCardIndex = 0;
+      refreshDeck();
+      saveDeckDraft();
+      showDeckDraftPreview();
+    });
+    deckForm.addEventListener("input", () => {
+      refreshDeck();
+      saveDeckDraft();
+      showDeckDraftPreview();
+    });
+
+    deckForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (deckGenerating) return;
+      deckGenerating = true;
+      const input = { ...readDeckFields(), audioFile: deckMusicFile.files[0] };
+      const fieldset = byId("deck-fields");
+      fieldset.disabled = true;
+      showDeckDraftPreview();
+      deckStatus.classList.remove("error");
+      deckStatus.textContent = "正在渲染 3:4 双语杂志套图...";
+      deckProgress.hidden = false;
+      deckProgress.value = 0;
+      try {
+        const result = await generateThread(input, { onProgress: (percent) => { deckProgress.value = percent; } });
+        const slug = safeSlug(stripHighlightMarkers(input.question_zh));
+        const prefix = slug ? `${slug}-` : "";
+
+        const kitUrl = URL.createObjectURL(result.kit);
+        const notesUrl = URL.createObjectURL(result.notes);
+        deckObjectUrls.push(kitUrl, notesUrl);
+
+        const kitLink = byId("deck-download-kit");
+        kitLink.href = kitUrl;
+        kitLink.download = `${prefix}bilingual-deck-kit.zip`;
+
+        const notesLink = byId("deck-download-notes");
+        notesLink.href = notesUrl;
+        notesLink.download = `${prefix}publish.md`;
+
+        const videoLink = byId("deck-download-video");
+        if (result.video) {
+          const videoUrl = URL.createObjectURL(result.video);
+          deckObjectUrls.push(videoUrl);
+          videoLink.href = videoUrl;
+          videoLink.download = `${prefix}final.mp4`;
+          videoLink.hidden = false;
+          deckPlayer.src = videoUrl;
+          deckPlayer.hidden = false;
+          deckPreviewEl.hidden = true;
+          byId("deck-preview-label").textContent = "9:16 翻页成片预览";
+        } else {
+          videoLink.hidden = true;
+        }
+
+        deckGallery.textContent = "";
+        result.cards.forEach((blob, idx) => {
+          const cardUrl = URL.createObjectURL(blob);
+          deckObjectUrls.push(cardUrl);
+          const item = document.createElement("a");
+          item.className = "deck-thumb";
+          item.href = cardUrl;
+          item.download = `${prefix}card-${String(idx + 1).padStart(2, "0")}.png`;
+          const img = document.createElement("img");
+          img.src = cardUrl;
+          img.alt = result.cardLabels[idx] || `卡片 ${idx + 1}`;
+          const cap = document.createElement("span");
+          cap.textContent = `${String(idx + 1).padStart(2, "0")} · ${result.cardLabels[idx] || "卡片"}`;
+          item.append(img, cap);
+          deckGallery.appendChild(item);
+        });
+
+        deckDownloads.hidden = false;
+        deckStatus.textContent = result.video
+          ? `已生成 ${result.cards.length} 张 3:4 双语卡片与 ${result.seconds} 秒 9:16 翻页视频。`
+          : `已生成 ${result.cards.length} 张 3:4 双语杂志卡片。`;
+      } catch (error) {
+        deckStatus.classList.add("error");
+        deckStatus.textContent = error.message || "生成失败，请检查输入后重试。";
+      } finally {
+        deckProgress.hidden = true;
+        fieldset.disabled = false;
+        deckGenerating = false;
+      }
+    });
+  }
+
+  // --- Workspace Mode Tab Switching ---
+  const modeTabs = typeof document.querySelectorAll === "function"
+    ? document.querySelectorAll("[data-work-mode]")
+    : [];
+  const deckPanel = byId("deck-panel");
+  const scrollPanel = byId("scroll-panel");
+  const deckAside = byId("deck-aside");
+  const scrollAside = byId("scroll-aside");
+  const setWorkMode = (mode) => {
+    activeWorkMode = mode === "scroll" ? "scroll" : "deck";
+    modeTabs.forEach((btn) => {
+      const active = btn.dataset.workMode === activeWorkMode;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-selected", active ? "true" : "false");
+    });
+    if (deckPanel) deckPanel.hidden = activeWorkMode !== "deck";
+    if (scrollPanel) scrollPanel.hidden = activeWorkMode !== "scroll";
+    if (deckAside) deckAside.hidden = activeWorkMode !== "deck";
+    if (scrollAside) scrollAside.hidden = activeWorkMode !== "scroll";
+  };
+  if (modeTabs.length) {
+    modeTabs.forEach((btn) => btn.addEventListener("click", () => setWorkMode(btn.dataset.workMode)));
+    setWorkMode("deck");
+  }
+})();

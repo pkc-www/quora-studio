@@ -100,14 +100,17 @@ async function main() {
     const page = await browser.newPage({ acceptDownloads: true });
     const response = await page.goto(url.href, { waitUntil: 'load', timeout });
     if (!response?.ok()) throw new Error(`工作台页面加载失败：HTTP ${response?.status() ?? '未知'}`);
-    await page.waitForFunction(() => typeof window.QuoraStudio?.generate === 'function', undefined, {
-      timeout: Math.min(timeout, 15000),
-    });
+    const isThread = Array.isArray(input.answers);
+    await page.waitForFunction(
+      (threadMode) => typeof window.QuoraStudio?.[threadMode ? 'generateThread' : 'generate'] === 'function',
+      isThread,
+      { timeout: Math.min(timeout, 15000) }
+    );
     await page.exposeFunction('reportStudioProgress', (percent) => {
       console.error(`生成进度 ${percent}%`);
     });
 
-    const seconds = await page.evaluate(async ({ input, musicPayload, timeout }) => {
+    const meta = await page.evaluate(async ({ input, isThread, musicPayload, timeout }) => {
       if (musicPayload) {
         const binary = atob(musicPayload.base64);
         const bytes = new Uint8Array(binary.length);
@@ -118,8 +121,9 @@ async function main() {
       let timer;
       try {
         let reported = -1;
+        const fn = isThread ? window.QuoraStudio.generateThread : window.QuoraStudio.generate;
         const result = await Promise.race([
-          window.QuoraStudio.generate(input, {
+          fn(input, {
             onProgress: (percent) => {
               const step = Math.min(100, Math.floor(percent / 10) * 10);
               if (step > reported) {
@@ -129,32 +133,73 @@ async function main() {
             },
           }),
           new Promise((_, reject) => {
-            timer = setTimeout(() => reject(new Error('视频生成超时')), timeout);
+            timer = setTimeout(() => reject(new Error('生成超时')), timeout);
           }),
         ]);
-        for (const field of ['video', 'cover', 'copy', 'notes', 'kit']) {
-          if (!(result[field] instanceof Blob) || !result[field].size) {
-            throw new Error(`缺少生成结果：${field}`);
+
+        const cliMap = {};
+        const files = {};
+        if (isThread) {
+          if (!Array.isArray(result.cards) || result.cards.length === 0) {
+            throw new Error('缺少生成结果：cards');
+          }
+          result.cards.forEach((blob, idx) => {
+            if (!(blob instanceof Blob) || !blob.size) {
+              throw new Error(`缺少生成结果：card-${idx + 1}`);
+            }
+            const key = `card_${idx + 1}`;
+            cliMap[key] = blob;
+            files[key] = `card-${String(idx + 1).padStart(2, '0')}.png`;
+          });
+          if (result.video) {
+            if (!(result.video instanceof Blob) || !result.video.size) {
+              throw new Error('缺少生成结果：video');
+            }
+            cliMap.video = result.video;
+            files.video = 'final.mp4';
+          }
+          for (const field of ['notes', 'kit']) {
+            if (!(result[field] instanceof Blob) || !result[field].size) {
+              throw new Error(`缺少生成结果：${field}`);
+            }
+            cliMap[field] = result[field];
+            files[field] = field === 'notes' ? 'publish.md' : 'quora-studio.zip';
+          }
+          if (result.video && (!Number.isFinite(result.seconds) || result.seconds <= 0)) {
+            throw new Error('生成结果缺少有效的视频时长');
+          }
+        } else {
+          for (const field of ['video', 'cover', 'copy', 'notes', 'kit']) {
+            if (!(result[field] instanceof Blob) || !result[field].size) {
+              throw new Error(`缺少生成结果：${field}`);
+            }
+            cliMap[field] = result[field];
+          }
+          if (!Number.isFinite(result.seconds) || result.seconds <= 0) {
+            throw new Error('生成结果缺少有效的视频时长');
           }
         }
-        if (!Number.isFinite(result.seconds) || result.seconds <= 0) {
-          throw new Error('生成结果缺少有效的视频时长');
-        }
-        window.__studioCliResult = result;
-        return result.seconds;
+        window.__studioCliResult = cliMap;
+        return { seconds: result.seconds || 0, files };
       } finally {
         clearTimeout(timer);
       }
-    }, { input, musicPayload, timeout });
+    }, { input, isThread, musicPayload, timeout });
 
     const destination = path.resolve(outputDir);
     await fs.mkdir(destination, { recursive: true });
     const output = await fs.mkdtemp(path.join(destination, 'quora-'));
     console.error(`输出目录 ${output}`);
-    for (const [field, filename] of Object.entries(assets)) {
+    const downloadMap = isThread ? meta.files : assets;
+    for (const [field, filename] of Object.entries(downloadMap)) {
       await downloadAsset(page, output, field, filename, timeout);
     }
-    console.log(JSON.stringify({ output, seconds, files: Object.values(assets) }, null, 2));
+    console.log(JSON.stringify({
+      output,
+      mode: isThread ? 'thread' : 'scroll',
+      seconds: meta.seconds,
+      files: Object.values(downloadMap),
+    }, null, 2));
   } finally {
     await browser.close();
   }

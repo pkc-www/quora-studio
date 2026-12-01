@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Quora Studio · 中文滚动视频工作台</title>
-  <meta name="ai-instructions" content="Quora Studio 短视频爆款规范：1) 文案类型优先选 爆款二创改写 或 神回复卡点；2) 背景质感选 动态呼吸光影 (dynamic)，主题选 深色夜读 (night)；3) 正文用成对 **文字** 标出 2–4 处高能金句（每处 8–22 汉字：首段3秒冲突钩子/中段反转/尾声金句），严禁整段全标、跨换行或碎片词；4) 结尾抛二选一争议提问，禁说教。完整指南见 ./guide.html、./AGENT_GUIDE.md 与 ./llms.txt。">
+  <title>Quora Studio · 双语杂志卡片 &amp; 滚动视频工作台</title>
+  <meta name="ai-instructions" content="Quora Studio V2 双语杂志 &amp; 滚动视频规范：1) 主推 window.QuoraStudio.generateThread(input) 导出 3:4 双语杂志套图与 9:16 翻页视频（1 个问题 + 3–6 条递进神回复：第2卡2句钩子、中间卡配 vocab 地道表达提收藏、尾卡抛互动提问；preset 推荐 quora-editorial；用 **...** 标出关键英文短语与 8–22 字中文金句）；2) 经典长文调用 generate(input)（bgMode: dynamic，theme: night，3段式 8–22 字 **金句高亮**）。完整指南见 ./guide.html、./AGENT_GUIDE.md、./llms.txt 与 ./examples/thread-input.json。">
   <link rel="alternate" type="text/markdown" href="./AGENT_GUIDE.md" title="AI Bot Guide">
   <link rel="alternate" type="text/plain" href="./llms.txt" title="LLMs Guide">
   <link rel="stylesheet" href="./assets/font.css">
@@ -16,7 +16,7 @@
 </head>
 <body>
   <header class="site-header">
-    <a class="brand" href="./"><span class="brand-mark" aria-hidden="true">Q</span><span>Quora Studio<small>中文滚动视频</small></span></a>
+    <a class="brand" href="./"><span class="brand-mark" aria-hidden="true">Q</span><span>Quora Studio<small>双语杂志 &amp; 滚动视频</small></span></a>
     <nav class="header-links" aria-label="文档入口">
       <a href="./guide.html">Bot 接入说明 ↗</a>
       <a class="subtle-link" href="./AGENT_GUIDE.md">Markdown</a>
@@ -25,102 +25,239 @@
   </header>
   <main>
     <div class="intro">
-      <h1>中文滚动视频工作台</h1>
-      <p>粘贴中文文案，在浏览器内生成竖屏 MP4、封面和发布素材。</p>
+      <h1>Quora 双语杂志卡片 &amp; 短视频工作台</h1>
+      <p>在浏览器内生成 3:4 小红书/图文杂志套图、9:16 翻页视频与经典滚动长文，全程本地导出。</p>
     </div>
-    <section id="bot-guide" class="bot-guide" aria-label="AI / Muse Bot 写法速查">
+
+    <section id="bot-guide" class="bot-guide" aria-label="AI / Muse Bot V2 写法速查">
       <div class="bot-guide-head">
-        <strong>AI / Muse Bot 爆款写法速查</strong>
+        <strong>AI / Muse Bot V2 双语杂志规范速查（小红书 / 抖音主推）</strong>
         <div class="bot-guide-links">
           <a href="./guide.html">完整网页指南 ↗</a>
           <a href="./AGENT_GUIDE.md">Markdown</a>
           <a href="./llms.txt">llms.txt</a>
+          <a href="./examples/thread-input.json">V2 示例 JSON</a>
         </div>
       </div>
       <ol class="bot-guide-list">
-        <li><strong>推荐参数</strong>：文案类型选 <code>爆款二创改写</code> 或 <code>神回复卡点</code>；背景质感选 <code>动态呼吸光影 (dynamic)</code>；主题选 <code>深色夜读 (night)</code>；配乐可上传自定义音乐/MP4 音轨或选内置轻音乐。</li>
-        <li><strong>爆款叙事结构</strong>：首句 ≤28 字黄金 3 秒冲突/结果钩子 → 第一人称口语短句（每段 1–2 句、15–45 字，空行分段）→ 结尾二选一争议提问（禁用“某某回忆/这提醒我们”）。</li>
-        <li><strong><code>**金句荧光高亮**</code> 规则</strong>：正文必须用成对 <code>**文字**</code> 标出 2–4 处（每处严格 8–22 字：首段钩子 / 中段反转 / 尾声金句），严禁整段全标、严禁跨换行、严禁零碎标 2–4 字；渲染时会自动去星号并绘制圆角荧光胶囊高亮。</li>
+        <li><strong>V2 涨粉结构（1 问题 + 3–6 条递进神回复）</strong>：封面主标题含 1 处 <code>**高亮**</code>；第 2 卡放最犀利的 2 句短回复钩子；中段用 <code>vocab</code> 地道表达笔记拉高收藏率；尾卡放共鸣故事与 <code>ending_question</code> 互动引导；严禁编造虚假点赞数。</li>
+        <li><strong><code>**荧光高亮**</code> 规则</strong>：英文 <code>en</code> 高亮 1–2 处核心地道短语，中文 <code>zh</code> 高亮 1–2 处 8–22 字反转金句；严禁整段全标或跨换行；长回复自动拆分为「EN+表达卡」与「ZH精译卡」。</li>
+        <li><strong>推荐参数</strong>：主推 <code>quora-editorial</code> 绯红杂志风（另备 <code>ivory-ink</code> / <code>noir-gold</code> / <code>reddit-flame</code>）；配乐支持上传 MP3/WAV/M4A/AAC/OGG/FLAC 或直接选 MP4/MOV 视频提取音轨，支持切入点与音量调节。</li>
       </ol>
       <div class="bot-guide-actions">
         <button type="button" class="button" id="copy-bot-prompt">一键复制给 Muse Bot 的提示词</button>
         <span id="copy-bot-status" role="status" aria-live="polite"></span>
       </div>
     </section>
+
     <div class="workspace">
       <section class="editor" aria-label="文案与导出设置">
-        <form id="studio-form">
-          <fieldset id="studio-fields">
-            <label for="title">标题</label>
-            <input id="title" required placeholder="给这段文字起一个标题">
-            <div class="label-row">
-              <label for="copy">中文文案</label>
-              <button class="text-button" id="sample" type="button">填入示例</button>
-            </div>
-            <textarea id="copy" rows="12" required placeholder="粘贴准备发布的中文文案，用空行分段，**文字** 可荧光高亮金句。"></textarea>
-            <div class="copy-hint">用 <code>**文字**</code> 标出 2–4 处高能金句（每处 8–22 字，禁整段全标或跨行），导出视频将自动绘制荧光胶囊高亮</div>
-            <div class="copy-meta"><span id="count">0 / 5000 字</span><span id="estimate"></span></div>
-            <div class="options">
-              <div><label for="music">背景音乐</label><select id="music"><option value="upload">使用自己的音乐（推荐）</option><option value="builtin" selected>内置轻音乐</option><option value="none">无音乐（静音）</option></select></div>
-              <div><label for="duration">视频时长（秒）</label><input id="duration" type="number" min="15" max="180" step="1" placeholder="留空自动估算"></div>
-            </div>
-            <div class="options">
-              <div><label for="theme">排版主题</label><select id="theme"><option value="night">深色夜读</option><option value="paper">暖纸墨字</option><option value="obsidian">极简纯黑</option></select></div>
-              <div><label for="font-size">正文字号</label><select id="font-size"><option value="small">小号</option><option value="medium" selected>标准</option><option value="large">大号</option></select></div>
-            </div>
-            <div class="options">
-              <div><label for="bg-mode">背景质感</label><select id="bg-mode"><option value="solid">纯净纯色</option><option value="dynamic">动态呼吸光影</option></select></div>
-            </div>
-            <div id="upload-row" hidden>
-              <label for="music-file">上传音乐或视频提取音轨（最多 100 MB）</label>
-              <input id="music-file" type="file" accept="audio/*,video/mp4,video/quicktime,.mp3,.wav,.m4a,.aac,.ogg,.flac,.mp4,.mov">
-              <p class="field-hint">支持 MP3、WAV、M4A、AAC、OGG、FLAC，或直接选 MP4/MOV 视频提取音轨</p>
-              <audio id="music-preview" controls preload="metadata" hidden></audio>
-              <div class="options music-controls">
+        <div class="work-mode-bar" id="work-mode-bar" role="tablist" aria-label="创作模式">
+          <button type="button" class="mode-tab active" data-work-mode="deck" role="tab" aria-selected="true">✦ 双语杂志卡片（小红书/抖音主推）</button>
+          <button type="button" class="mode-tab" data-work-mode="scroll" role="tab" aria-selected="false">经典滚动长文</button>
+        </div>
+
+        <div id="deck-panel">
+          <div class="label-row deck-toolbar">
+            <span>一问多答双语杂志套图（3:4）+ 翻页视频（9:16）</span>
+            <button class="text-button" id="deck-sample" type="button">填入杂志示范</button>
+          </div>
+          <form id="deck-form">
+            <fieldset id="deck-fields">
+              <div class="options">
                 <div>
-                  <label for="music-start">音乐起始秒数</label>
-                  <div class="cue-row">
-                    <input id="music-start" type="number" min="0" max="3600" step="0.5" placeholder="0" value="0">
-                    <button type="button" class="button" id="music-use-current">从当前试听位置切入</button>
-                  </div>
+                  <label for="deck-preset">杂志视觉主题</label>
+                  <select id="deck-preset">
+                    <option value="quora-editorial" selected>Quora 绯红杂志 (quora-editorial)</option>
+                    <option value="ivory-ink">暖纸荧光笔 (ivory-ink)</option>
+                    <option value="noir-gold">黑金深夜特刊 (noir-gold)</option>
+                    <option value="reddit-flame">Reddit 橙红升级 (reddit-flame)</option>
+                  </select>
                 </div>
                 <div>
-                  <label for="music-volume">背景音乐音量</label>
-                  <select id="music-volume">
-                    <option value="0.4">轻柔衬底 (0.40)</option>
-                    <option value="0.65" selected>均衡推荐 (0.65)</option>
-                    <option value="0.85">偏大 (0.85)</option>
-                    <option value="1">原音音量 (1.00)</option>
+                  <label for="deck-platform">来源平台</label>
+                  <select id="deck-platform">
+                    <option value="Quora" selected>Quora</option>
+                    <option value="Reddit">Reddit</option>
                   </select>
                 </div>
               </div>
-            </div>
-            <details id="source">
-              <summary>来源与署名</summary>
-              <label for="kind">文案类型</label>
-              <select id="kind"><option>爆款二创改写</option><option>神回复卡点</option><option>中文摘要编译</option><option>全文翻译</option><option>原创</option></select>
               <div class="options">
-                <div><label for="url">原文链接</label><input id="url" type="url" placeholder="https://www.quora.com/…"></div>
-                <div><label for="author">原作者</label><input id="author" placeholder="作者名字"></div>
+                <div><label for="deck-community">栏目 / 社区名</label><input id="deck-community" placeholder="Quora 高赞精选"></div>
+                <div><label for="deck-issue-tag">期号 / 专题标签</label><input id="deck-issue-tag" placeholder="职场真话 · 双语精读"></div>
               </div>
-            </details>
-            <div class="actions">
-              <button class="button primary" type="submit" id="generate">生成发布包 →</button>
-              <span id="draft-status">草稿保存在当前浏览器</span>
+              <label for="deck-question-zh">封面中文提问标题（可用 <code>**...**</code> 高亮核心）</label>
+              <input id="deck-question-zh" required placeholder="职场与人生里，**最让人醍醐灌顶的真话**是什么？">
+              <label for="deck-question-en">英文原题（显示在封面白色卡片内）</label>
+              <textarea id="deck-question-en" class="compact-textarea" rows="2" placeholder="What is the hardest truth about work and life..."></textarea>
+              <div class="options answer-meta-grid">
+                <div><label for="deck-question-author">提问来源标注</label><input id="deck-question-author" placeholder="如 Quora 精选热议"></div>
+                <div><label for="deck-upvotes">赞同数（留空不显示）</label><input id="deck-upvotes" placeholder="如 24.6K"></div>
+                <div><label for="deck-comments">评论数（留空不显示）</label><input id="deck-comments" placeholder="如 860"></div>
+              </div>
+              <label for="deck-url">原文链接（可选）</label>
+              <input id="deck-url" type="url" placeholder="https://www.quora.com/…">
+
+              <div class="label-row deck-answers-head">
+                <strong>高赞双语回答列表（1–10 条，超长回答自动双卡拆分）</strong>
+                <button type="button" class="button" id="deck-add-answer">＋ 添加一条回答</button>
+              </div>
+              <div id="deck-answers"></div>
+
+              <label for="deck-ending-question">尾卡互动提问（引导评论区站队）</label>
+              <input id="deck-ending-question" placeholder="这几条真实教训里，**哪一条最戳中你**？">
+              <div class="options">
+                <div><label for="deck-cta-badge">尾卡品牌徽章</label><input id="deck-cta-badge" placeholder="QUORA · 每日双语视野"></div>
+                <div><label for="deck-cta-text">尾卡关注引导语</label><input id="deck-cta-text" placeholder="关注主页，每天 3 分钟读懂全球高赞问答"></div>
+              </div>
+
+              <div class="options">
+                <div>
+                  <label for="deck-music">翻页视频配乐</label>
+                  <select id="deck-music">
+                    <option value="upload">使用自己的音乐（推荐）</option>
+                    <option value="builtin" selected>内置轻音乐</option>
+                    <option value="none">无音乐（静音）</option>
+                  </select>
+                </div>
+                <div class="checkbox-field">
+                  <label>&nbsp;</label>
+                  <label class="checkbox-inline"><input id="deck-export-video" type="checkbox" checked> 同时导出 9:16 翻页视频 MP4</label>
+                </div>
+              </div>
+              <div id="deck-upload-row" class="upload-box" hidden>
+                <label for="deck-music-file">上传音乐或视频提取音轨（最多 100 MB）</label>
+                <input id="deck-music-file" type="file" accept="audio/*,video/mp4,video/quicktime,.mp3,.wav,.m4a,.aac,.ogg,.flac,.mp4,.mov">
+                <p class="field-hint">支持 MP3、WAV、M4A、AAC、OGG、FLAC，或直接选 MP4/MOV 视频提取音轨</p>
+                <audio id="deck-music-preview" class="music-preview" controls preload="metadata" hidden></audio>
+                <div class="options music-controls">
+                  <div>
+                    <label for="deck-music-start">音乐起始秒数</label>
+                    <div class="cue-row">
+                      <input id="deck-music-start" type="number" min="0" max="3600" step="0.5" placeholder="0" value="0">
+                      <button type="button" class="button" id="deck-music-use-current">从当前试听位置切入</button>
+                    </div>
+                  </div>
+                  <div>
+                    <label for="deck-music-volume">背景音乐音量</label>
+                    <select id="deck-music-volume">
+                      <option value="0.4">轻柔衬底 (0.40)</option>
+                      <option value="0.65" selected>均衡推荐 (0.65)</option>
+                      <option value="0.85">偏大 (0.85)</option>
+                      <option value="1">原音音量 (1.00)</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              <div class="actions">
+                <button class="button primary" type="submit" id="deck-generate">生成双语杂志包 →</button>
+                <span id="deck-draft-status" class="draft-status">草稿保存在当前浏览器</span>
+              </div>
+            </fieldset>
+          </form>
+          <progress id="deck-progress" max="100" hidden></progress>
+          <div id="deck-status" class="status-msg" role="status" aria-live="polite"></div>
+          <div id="deck-downloads" hidden>
+            <div class="downloads">
+              <a class="button primary" id="deck-download-kit" download="bilingual-deck-kit.zip">下载双语杂志包 ZIP</a>
+              <a class="button" id="deck-download-video" download="final.mp4">9:16 翻页 MP4</a>
+              <a class="button" id="deck-download-notes" download="publish.md">发布文案</a>
             </div>
-          </fieldset>
-        </form>
-        <progress id="progress" max="100" hidden></progress>
-        <div id="status" role="status" aria-live="polite"></div>
-        <div class="downloads" id="downloads" hidden>
-          <a class="button primary" id="download-kit" download="publish-kit.zip">下载 ZIP 发布包</a>
-          <a class="button" id="download-video" download="final.mp4">MP4 视频</a>
-          <a class="button" id="download-cover" download="cover.png">封面</a>
-          <a class="button" id="download-copy" download="copy.txt">文案</a>
-          <a class="button" id="download-notes" download="publish.md">发布说明</a>
+            <div class="deck-gallery" id="deck-gallery"></div>
+          </div>
+        </div>
+
+        <div id="scroll-panel" hidden>
+          <form id="studio-form">
+            <fieldset id="studio-fields">
+              <label for="title">标题</label>
+              <input id="title" required placeholder="给这段文字起一个标题">
+              <div class="label-row">
+                <label for="copy">中文文案</label>
+                <button class="text-button" id="sample" type="button">填入示例</button>
+              </div>
+              <textarea id="copy" rows="12" required placeholder="粘贴准备发布的中文文案，用空行分段，**文字** 可荧光高亮金句。"></textarea>
+              <div class="copy-hint">用 <code>**文字**</code> 标出 2–4 处高能金句（每处 8–22 字，禁整段全标或跨行），导出视频将自动绘制荧光胶囊高亮</div>
+              <div class="copy-meta"><span id="count">0 / 5000 字</span><span id="estimate"></span></div>
+              <div class="options">
+                <div><label for="music">背景音乐</label><select id="music"><option value="upload">使用自己的音乐（推荐）</option><option value="builtin" selected>内置轻音乐</option><option value="none">无音乐（静音）</option></select></div>
+                <div><label for="duration">视频时长（秒）</label><input id="duration" type="number" min="15" max="180" step="1" placeholder="留空自动估算"></div>
+              </div>
+              <div class="options">
+                <div><label for="theme">排版主题</label><select id="theme"><option value="night">深色夜读</option><option value="paper">暖纸墨字</option><option value="obsidian">极简纯黑</option></select></div>
+                <div><label for="font-size">正文字号</label><select id="font-size"><option value="small">小号</option><option value="medium" selected>标准</option><option value="large">大号</option></select></div>
+              </div>
+              <div class="options">
+                <div><label for="bg-mode">背景质感</label><select id="bg-mode"><option value="solid">纯净纯色</option><option value="dynamic">动态呼吸光影</option></select></div>
+              </div>
+              <div id="upload-row" class="upload-box" hidden>
+                <label for="music-file">上传音乐或视频提取音轨（最多 100 MB）</label>
+                <input id="music-file" type="file" accept="audio/*,video/mp4,video/quicktime,.mp3,.wav,.m4a,.aac,.ogg,.flac,.mp4,.mov">
+                <p class="field-hint">支持 MP3、WAV、M4A、AAC、OGG、FLAC，或直接选 MP4/MOV 视频提取音轨</p>
+                <audio id="music-preview" class="music-preview" controls preload="metadata" hidden></audio>
+                <div class="options music-controls">
+                  <div>
+                    <label for="music-start">音乐起始秒数</label>
+                    <div class="cue-row">
+                      <input id="music-start" type="number" min="0" max="3600" step="0.5" placeholder="0" value="0">
+                      <button type="button" class="button" id="music-use-current">从当前试听位置切入</button>
+                    </div>
+                  </div>
+                  <div>
+                    <label for="music-volume">背景音乐音量</label>
+                    <select id="music-volume">
+                      <option value="0.4">轻柔衬底 (0.40)</option>
+                      <option value="0.65" selected>均衡推荐 (0.65)</option>
+                      <option value="0.85">偏大 (0.85)</option>
+                      <option value="1">原音音量 (1.00)</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+              <details id="source">
+                <summary>来源与署名</summary>
+                <label for="kind">文案类型</label>
+                <select id="kind"><option>爆款二创改写</option><option>神回复卡点</option><option>中文摘要编译</option><option>全文翻译</option><option>原创</option></select>
+                <div class="options">
+                  <div><label for="url">原文链接</label><input id="url" type="url" placeholder="https://www.quora.com/…"></div>
+                  <div><label for="author">原作者</label><input id="author" placeholder="作者名字"></div>
+                </div>
+              </details>
+              <div class="actions">
+                <button class="button primary" type="submit" id="generate">生成发布包 →</button>
+                <span id="draft-status" class="draft-status">草稿保存在当前浏览器</span>
+              </div>
+            </fieldset>
+          </form>
+          <progress id="progress" max="100" hidden></progress>
+          <div id="status" class="status-msg" role="status" aria-live="polite"></div>
+          <div class="downloads" id="downloads" hidden>
+            <a class="button primary" id="download-kit" download="publish-kit.zip">下载 ZIP 发布包</a>
+            <a class="button" id="download-video" download="final.mp4">MP4 视频</a>
+            <a class="button" id="download-cover" download="cover.png">封面</a>
+            <a class="button" id="download-copy" download="copy.txt">文案</a>
+            <a class="button" id="download-notes" download="publish.md">发布说明</a>
+          </div>
         </div>
       </section>
-      <aside aria-label="视频预览">
+
+      <aside id="deck-aside" aria-label="3:4 杂志卡片预览">
+        <div class="preview-heading">
+          <span id="deck-preview-label">3:4 杂志卡片预览</span>
+          <span class="deck-pager">
+            <button type="button" class="text-button" id="deck-prev">‹ 上页</button>
+            <span id="deck-page-info">1 / 1</span>
+            <button type="button" class="text-button" id="deck-next">下页 ›</button>
+          </span>
+        </div>
+        <div class="phone deck-phone" id="deck-phone" data-preset="quora-editorial">
+          <div id="deck-preview" data-preset="quora-editorial"></div>
+          <video id="deck-player" controls playsinline preload="metadata" hidden></video>
+        </div>
+      </aside>
+
+      <aside id="scroll-aside" aria-label="9:16 滚动视频预览" hidden>
         <div class="preview-heading"><span id="preview-label">排版预览</span><span>9∶16</span></div>
         <div class="phone">
           <div id="preview">
@@ -134,4 +271,3 @@
   </main>
 </body>
 </html>
-

@@ -1,0 +1,64 @@
+{
+  "preset": "quora-editorial",
+  "platform": "Quora",
+  "community": "Quora 高赞精选",
+  "issue_tag": "职场真话 · 双语精读",
+  "question_zh": "职场与人生里，**最让人醍醐灌顶的真话**是什么？",
+  "question_en": "What is the hardest truth about work and life that took you years to accept?",
+  "question_author": "Quora 精选热议",
+  "upvotes": "24.6K",
+  "comments": "860",
+  "url": "",
+  "answers": [
+    {
+      "author": "Rohan Kamath",
+      "meta": "资深工程师 · 19.7K 赞同",
+      "upvotes": "19.7K",
+      "en": "Nobody is going to **speak up for you** if you stay silent while drowning. My first job fell apart because I kept pretending everything was fine.",
+      "zh": "如果你在快撑不住时还选择沉默，**没有任何人会替你开口**。我第一份工作搞砸，就是因为一直硬撑着假装一切顺利。",
+      "vocab": [
+        {
+          "phrase": "speak up for oneself",
+          "meaning": "为自己发声、主动争取"
+        }
+      ]
+    },
+    {
+      "author": "Aviral Bhatnagar",
+      "meta": "创业顾问 · 2.5K 赞同",
+      "upvotes": "2.5K",
+      "en": "Smart people don't avoid mistakes; they just **stop repeating the same mistake** after paying tuition once.",
+      "zh": "聪明人并不是不会犯错，而是交过一次学费之后，**绝不在同一个坑里摔第二次**。",
+      "vocab": [
+        {
+          "phrase": "pay tuition",
+          "meaning": "交学费（指因犯错付出代价）"
+        }
+      ]
+    },
+    {
+      "author": "Tom S",
+      "meta": "前高管面试官",
+      "upvotes": "1.2K",
+      "en": "I passed six grueling rounds, then asked to use the restroom for two minutes before the final executive chat. **The moment I walked back in, the room went ice cold** and he ended the interview within five minutes. Later I realized some leaders are not testing competence at all; they are testing blind compliance under pressure. Ever since I became the one hiring, **my opening line is always offering a quick break first**, and I personally walk candidates down the hall.",
+      "zh": "连过六轮高管面试，**我却因为终面前去了两分钟洗手间，眼睁睁看着到手的职位飞了**。\n\n等我推门回来，对方的态度肉眼可见地冷了下来，没聊几句就草草送客。\n\n后来我才明白，有些人根本不是在考专业能力，而是在用近乎苛刻的服从测试试探边界。\n\n从那以后，只要轮到我面试别人，**开场第一句话永远是问对方要不要先歇口气**；想去洗手间，我亲自带路。",
+      "vocab": [
+        {
+          "phrase": "go ice cold",
+          "meaning": "气氛瞬间降至冰点"
+        },
+        {
+          "phrase": "blind compliance",
+          "meaning": "盲目服从"
+        }
+      ]
+    }
+  ],
+  "ending_question": "这三条真实教训里，**哪一条最戳中你现在的处境**？",
+  "cta_badge": "QUORA · 每日双语视野",
+  "cta_text": "关注主页，每天 3 分钟读懂全球高赞问答 · 收藏复习地道英语表达",
+  "music": "builtin",
+  "musicStart": 0,
+  "musicVolume": 0.65,
+  "exportVideo": true
+}

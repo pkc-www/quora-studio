@@ -1,63 +1,40 @@
-# Quora Studio (Pages)
+# Quora Studio V2 (Pages)
 URL: https://pkc-www.github.io/quora-studio/
 Guide (HTML): https://pkc-www.github.io/quora-studio/guide.html
 Guide (Markdown): https://pkc-www.github.io/quora-studio/AGENT_GUIDE.md
-Example JSON: https://pkc-www.github.io/quora-studio/examples/input.json
+V2 Thread Example JSON: https://pkc-www.github.io/quora-studio/examples/thread-input.json
+Classic Scroll Example JSON: https://pkc-www.github.io/quora-studio/examples/input.json
 
 ## Overview
-Quora Studio is a pure-browser 9:16 Chinese vertical scrolling video generator (1080x1920, 30 fps H.264 MP4 with fastStart, AAC music, cover.png, copy.txt, publish.md, source.json, bundled into ZIP). No account or API key is required.
+Quora Studio V2 is a pure-browser factory for:
+1. Primary Mode (V2): 3:4 Editorial Bilingual Magazine Cards + 9:16 Flip-Page MP4 Video (`window.QuoraStudio.generateThread(input)`).
+2. Classic Mode: 9:16 Vertical Scrolling Copy Video (`window.QuoraStudio.generate(input)`).
+All rendering (WebCodecs H.264/AAC with fastStart, Canvas 2D cards, JSZip bundling) runs locally in Chrome/Edge with zero API keys.
 
-## Recommended Settings for Short-Video Retention
-- kind: "爆款二创改写" (narrative stories) or "神回复卡点" (sharp comebacks); optional: "中文摘要编译", "全文翻译", "原创"
-- theme: "night" (default) | "paper" | "obsidian"
-- fontSize: "medium" (default) | "small" | "large"
-- bgMode: "dynamic" (recommended breathing glow) | "solid"
-- music: "upload" (MP3/WAV/M4A/AAC/OGG/FLAC/MP4/MOV audio extraction) | "builtin" | "none"
-- musicStart: >= 0 seconds (default 0)
-- musicVolume: 0.1..1.0 (default 0.65)
+## V2 Bilingual Magazine Growth & Monetization Playbook
+- Structure: 1 relatable high-tension question + 3-6 progressive answers.
+  - Card 1 (Cover): Magazine masthead + bold `question_zh` (with 1 `**highlight**`) + shadowed English prompt card + real `upvotes`/`comments` (NEVER fabricate stats; leave blank when unavailable).
+  - Card 2 (Hook Answer): Shortest, sharpest 2-sentence answer to capture 3s retention.
+  - Middle Cards: Contrasts, insider truths, or frameworks + 1-3 `vocab` items (`EXPRESSION NOTE` `{phrase, meaning}`) to maximize saves/bookmarks.
+  - Final Answer: Vivid personal story; long answers automatically split into Card A (EN + `EXPRESSION NOTE` + swipe cue) and Card B (ZH translation) without shrinking font size.
+  - Closing Card: `ending_question` (comment-bait) + `cta_badge` + `cta_text` (follow/save CTA).
+- Presets: `"quora-editorial"` (default crimson + warm archival paper), `"ivory-ink"`, `"noir-gold"`, `"reddit-flame"`.
+- Highlight syntax `**...**`:
+  - Light inner pages draw a lower-58% fluorescent highlighter stroke behind dark ink text.
+  - Dark covers/cards draw rounded champagne/amber capsules with high-contrast text.
+  - Rules: highlight 1-2 short English phrases (2-8 words) in `en` and 1-2 Chinese punchlines (8-22 CJK chars) in `zh`. Never wrap an entire paragraph, span across newlines, or fabricate facts.
 
-## 7 High-Tension Topics
-1. 爽文反击 (malicious compliance / petty revenge / instant karma)
-2. 行业内幕 (industry secrets / insider truths)
-3. 离奇经历 (plot twists / shocking real experiences)
-4. 神回复 (clever comebacks)
-5. 职场成长 (career mistakes / interview lessons)
-6. 海外见闻 (culture shock / unwritten rules abroad)
-7. 冷知识 (counterintuitive verified facts)
+## Classic Scroll Mode Rules
+- 7 high-tension topics: 爽文反击, 行业内幕, 离奇经历, 神回复, 职场成长, 海外见闻, 冷知识.
+- 3-beat `**highlight**` formula: 2-4 spans per script, strictly 8-22 Chinese chars each (3s hook / twist / ending).
+- Recommended params: `kind: "爆款二创改写"` or `"神回复卡点"`, `theme: "night"`, `fontSize: "medium"`, `bgMode: "dynamic"`.
 
-## Open-Loop Narrative Rules
-- 3-second hook first sentence (<= 28 Chinese characters): open directly with conflict, cost, or twist. Never start with "某某在Quora回忆".
-- First-person spoken short paragraphs: 1-2 sentences (15-45 Chinese characters) per paragraph, separated by blank lines (\n\n).
-- Stay 100% faithful to verified facts in the source Quora answer; never invent numbers, quotes, or plot twists.
-- Ending: forbid preachy conclusions ("这提醒我们/我们要学会"); stop at peak tension with a 2-option comment-bait question.
-
-## 3-Beat **Highlight** Formula (2-4 spans per script, strictly 8-22 Chinese characters each)
-Renderer strips ** markers and draws rounded semi-transparent fluorescent highlight capsules:
-1. Opening hook (first paragraph): highlight the most counterintuitive consequence, cost, or conflict core.
-2. Middle twist (turning point): highlight the moment tension flips or the sharpest comeback line.
-3. Closing punchline (ending): highlight the most memorable takeaway or attitude shift.
-
-### 4 Forbidden Rules
-- NEVER wrap an entire paragraph inside **...**.
-- NEVER highlight 2-4 char trivial nouns/particles or pure background setup.
-- NEVER span across newlines (**cannot\nbreak**), nest **, or leave ** unclosed.
-- NEVER fabricate facts outside the verified source answer.
-
-## Before / After Example (Structure Only)
-[BAD] Tom S 在 Quora 上回忆了自己多年前的一段面试经历。他通过了六轮面试，因为开场前去了趟洗手间两分钟，回来后对方态度变冷并结束了面试。这提醒我们面试前要做好时间管理。
-[GOOD]
-连过六轮高管面试，**我却因为中途去了趟洗手间，眼睁睁看着到手的职位飞了**。
-
-终面之前我已经在会议室坐了好几个小时，趁着大老板还没进来，我问助理能不能先去趟洗手间，前前后后不到两分钟。
-
-**可等我推门回来，对方的态度肉眼可见地冷了下来**，没聊几句就草草送客。
-
-从那以后，只要轮到我面试别人，**开场第一句话永远是问对方要不要先歇口气**；想去洗手间，我亲自带路。
-
-换作你在终面现场突然内急，会选择硬憋到底，还是像他一样坦然提出？
+## Audio Support
+- `music`: `"upload"` (MP3/WAV/M4A/AAC/OGG/FLAC or MP4/MOV video audio extraction), `"builtin"`, or `"none"`.
+- `musicStart`: >= 0 seconds (default 0); `musicVolume`: 0.1..1.0 (default 0.65).
 
 ## Browser JS API
-window.QuoraStudio.GUIDE -> full instruction string
-window.QuoraStudio.generate(input, { onProgress }) -> Promise<{ video, cover, copy, notes, kit, seconds }>
-- Required input fields: title, text
-- Optional input fields: author, url, kind, duration (0=auto or 15..180), music ("builtin"|"none"|"upload"), audioFile (Blob/File), musicStart, musicVolume, theme, fontSize, bgMode, evidence
+- `window.QuoraStudio.THREAD_GUIDE`: complete V2 Muse Bot prompt string.
+- `window.QuoraStudio.GUIDE`: classic scroll Muse Bot prompt string.
+- `window.QuoraStudio.generateThread(input, { onProgress })` -> `Promise<{ cards, cardLabels, cover, video, notes, kit, seconds }>`
+- `window.QuoraStudio.generate(input, { onProgress })` -> `Promise<{ video, cover, copy, notes, kit, seconds }>`

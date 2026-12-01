@@ -1,12 +1,13 @@
 # Quora Studio
 
-[打开中文滚动视频工作台](https://pkc-www.github.io/quora-studio/) · [Bot 网页指南](./guide.html) · [Markdown 说明](./AGENT_GUIDE.md) · [llms.txt](./llms.txt) · [输入示例](./examples/input.json)
+[打开工作台](https://pkc-www.github.io/quora-studio/) · [Bot 网页指南](./guide.html) · [Markdown 说明](./AGENT_GUIDE.md) · [llms.txt](./llms.txt) · [V2 示例 JSON](./examples/thread-input.json) · [滚动示例 JSON](./examples/input.json)
 
-把中文稿件生成 1080 × 1920、30 fps 的 H.264 MP4（支持 `fastStart` 秒开播放）。封面、正文、发布文案、来源和可核验的互动记录随 ZIP 一起交付。视频和上传的音乐在当前浏览器处理，草稿保存在当前浏览器。
+纯前端中文内容与双语杂志视频工作台，支持两种创作模式，全程在当前浏览器内本地渲染和打包，无需账号或 API Key：
 
-支持选择排版主题（`night` 深色夜读、`paper` 暖纸墨字、`obsidian` 极简纯黑）、正文字号（`small` 小号、`medium` 标准、`large` 大号）与背景质感（`solid` 纯净纯色、`dynamic` 动态呼吸光影）；支持在正文中用 `**文字**` 标出金句胶囊高亮，并在滚动视口提供上下渐隐遮罩与底部阅读进度条。自定义配乐支持上传 MP3／WAV／M4A／AAC／OGG／FLAC 或直接选 MP4／MOV 视频提取音轨，并提供内联音频试听、起始切入秒数（`musicStart`）与音量调节（`musicVolume`），内置与上传音乐均自动应用 1 秒淡入与 2 秒淡出。
+1. **✦ 双语杂志卡片（V2 主推）**：输入 1 个英文原题与 1–10 条双语回答，导出 **3:4 杂志风格套图（1080 × 1440 PNG）** 与 **9:16 翻页视频（1080 × 1920 H.264 MP4，`fastStart`）**。支持 `quora-editorial`、`ivory-ink`、`noir-gold`、`reddit-flame` 四款排版预设、荧光笔划线 / 胶囊高亮（`**文字**`）、`EXPRESSION NOTE` 地道表达笔记，以及超长回答自动拆分为「EN+表达卡」与「ZH精译卡」。
+2. **经典滚动长文**：把中文稿件生成 1080 × 1920、30 fps 的 H.264 MP4，支持 `night` / `paper` / `obsidian` 主题、多档字号、`solid` / `dynamic` 背景质感、`**文字**` 金句胶囊高亮、上下渐隐遮罩与底部阅读进度条。
 
-自动化助手负责寻找 Quora 回答、记录热度证据和编写中文稿（支持「爆款二创改写」「神回复卡点」「中文摘要编译」「全文翻译」「原创」等多种体裁）。可以在支持 H.264 编码的 Chrome 或 Edge 中操作网页，也可以使用 `tools/generate.cjs`（支持 `--music` 传入本地配乐）调用相同的浏览器接口。在线入口不需要账号或 API Key。
+配乐支持内置轻音乐或上传 MP3／WAV／M4A／AAC／OGG／FLAC 及 MP4／MOV 视频提取音轨，提供内联音频试听、起始切入秒数（`musicStart`）与音量调节（`musicVolume`），并自动应用 1 秒淡入与 2 秒淡出。命令行脚本 `tools/generate.cjs` 会自动识别 `answers` 数组切换双语杂志或经典滚动模式，支持 `--music` 传入本地配乐或视频提取音轨。
 
 ## 运行方式
 

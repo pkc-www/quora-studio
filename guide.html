@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Bot 接入指南 · Quora Studio</title>
-  <meta name="ai-instructions" content="Quora Studio 短视频爆款规范：1) 文案类型优先选 爆款二创改写 或 神回复卡点；2) 背景质感选 动态呼吸光影 (dynamic)，主题选 深色夜读 (night)；3) 正文用成对 **文字** 标出 2–4 处高能金句（每处 8–22 汉字：首段3秒冲突钩子/中段反转/尾声金句），严禁整段全标、跨换行或碎片词；4) 结尾抛二选一争议提问，禁说教。">
+  <title>Bot 接入指南 · Quora Studio V2</title>
+  <meta name="ai-instructions" content="Quora Studio V2 双语杂志 &amp; 滚动视频规范：1) 主推 generateThread(input) 导出 3:4 双语杂志套图与 9:16 翻页视频（1 个问题 + 3–6 条递进神回复：第2卡2句钩子、中间卡配 vocab 提收藏、尾卡抛互动提问；quora-editorial 主题；**...** 荧光划线）；2) 经典长文调用 generate(input)（bgMode: dynamic，theme: night，3段式 8–22 字 **金句高亮**）。">
   <link rel="alternate" type="text/markdown" href="./AGENT_GUIDE.md" title="AI Bot Guide">
   <link rel="alternate" type="text/plain" href="./llms.txt" title="LLMs Guide">
   <link rel="stylesheet" href="./assets/font.css">
@@ -13,149 +13,86 @@
 </head>
 <body>
   <header class="site-header">
-    <a class="brand" href="./"><span class="brand-mark" aria-hidden="true">Q</span><span>Quora Studio<small>Bot 接入指南</small></span></a>
+    <a class="brand" href="./"><span class="brand-mark" aria-hidden="true">Q</span><span>Quora Studio<small>Bot 接入指南 V2</small></span></a>
     <nav class="header-links" aria-label="导航">
       <a href="./">← 返回工作台</a>
       <a class="subtle-link" href="./AGENT_GUIDE.md">Markdown</a>
       <a class="subtle-link" href="./llms.txt">llms.txt</a>
+      <a class="subtle-link" href="./examples/thread-input.json">V2 示例 JSON</a>
     </nav>
   </header>
   <main>
     <div class="intro">
-      <h1>Quora Studio · AI / Muse Bot 爆款接入说明</h1>
-      <p>本页可直接被浏览器与网页爬虫/自动化 Bot 读取，无需本地磁盘权限。所有成片规范同时适用于在线 Pages 工作台与本地工作台。</p>
+      <h1>Quora Studio V2 · 双语杂志卡片 &amp; 滚动视频 Bot 接入指南</h1>
+      <p>本页可直接被浏览器与网页爬虫/Muse Bot 读取，无需本地磁盘权限。所有成片规范同时适用于在线 Pages 工作台与本地工作台。</p>
     </div>
 
-    <section class="guide-card" aria-label="一键复制提示词">
-      <h2>1. 一键复制给 Muse Bot 的完整提示词</h2>
+    <section class="guide-card" aria-label="一键复制 V2 提示词">
+      <h2>1. 一键复制给 Muse Bot 的 V2 双语杂志提示词（主推）</h2>
       <div class="bot-guide-actions" style="margin-bottom: 12px;">
-        <button type="button" class="button primary" id="copy-bot-prompt">一键复制给 Muse Bot 的提示词</button>
+        <button type="button" class="button primary" id="copy-bot-prompt">一键复制给 Muse Bot 的 V2 提示词</button>
         <span id="copy-bot-status" role="status" aria-live="polite"></span>
       </div>
-      <pre id="bot-prompt-text">【Quora Studio 短视频爆款文案与参数规范（Muse Bot 必读）】
+      <pre id="thread-prompt-text">【Quora Studio V2 双语杂志卡片 &amp; 9:16 翻页视频规范（小红书/抖音主推 · Muse Bot 必读）】
 
-1. 推荐生成参数（Pages 与本地工作台通用）：
-   - 文案类型 (kind)：优先选「爆款二创改写」或「神回复卡点」（保留原作者立场与事实边界，不编造原文没有的数据或场景）。
-   - 视觉主题 (theme)：默认「night」（深色夜读）；背景质感 (bgMode / bg_mode)：推荐「dynamic」（动态呼吸光影）。
-   - 正文字号 (fontSize / font_size)：默认「medium」；配乐 (music / music_mode)：可上传自定义音乐/MP4 音轨或选「builtin」，musicStart 默认 0，musicVolume 默认 0.65。
+1. 选题与涨粉变现结构（1 个痛点高共鸣问题 + 3–6 条递进神回复）：
+   - 卡片 1（封面）：杂志风中文提问标题（含 1 处 **荧光高亮**）+ 英文原题卡片 + 真实赞同/评论数（严禁编造虚假点赞数，无数据时留空）。
+   - 卡片 2（第 1 条回复·黄金钩子）：放全篇最简短犀利的 2 句回复，3 秒抓住注意力。
+   - 中间卡片（第 2–4 条回复）：认知反差、行业内幕或扎实方法论，用 vocab（1–3 个地道表达 short phrase + meaning）提升「收藏率」。
+   - 最后一条回复：放有画面感或情感共鸣的真实故事（较长回复会自动拆分为 EN+地道表达卡 与 ZH精译卡，绝不缩字或裁切）。
+   - 尾卡（互动转化）：用 ending_question 抛出评论区站队提问，搭配 cta_badge + cta_text 引导关注与收藏。
 
-2. 7 大高张力选题方向：
-   - 爽文反击、行业内幕、离奇经历、神回复、职场成长、海外见闻、冷知识。
+2. **荧光高亮**（荧光笔划线 / 胶囊效果）规则：
+   - 英文 en 中用 **...** 标出 1–2 个最核心的地道表达或金句短语（2–8 个英文词）。
+   - 中文 zh 中用 **...** 标出 1–2 处核心反转或金句（严格 8–22 个汉字）。
+   - 严禁整段用 **...** 包裹，严禁跨换行（**不能\n换行**），严禁编造原文不存在的数据或剧情。
 
-3. 高完播叙事结构：
-   - 首句 ≤ 28 字黄金 3 秒冲突/结果钩子（直接切入冲突或反差，禁用“某某在 Quora 回忆”）。
-   - 第一人称口语短句，每段 1–2 句（约 15–45 字），段间空一行（\n\n）。
-   - 转折处埋入微钩子；结尾禁用“这提醒我们/我们要学会”说教，必须停在二选一或强代入感站队提问。
-
-4. **金句荧光高亮** 三段式写法（2–4 处，每处严格 8–22 个汉字）：
-   - ① 首段（黄金 3 秒钩子）：高亮最反常的结果、代价或冲突核心。
-   - ② 中段（情绪骤变 / 反转卡点）：高亮局势逆转或反击最犀利的一句。
-   - ③ 尾声（余韵金句 / 态度转变）：高亮收束全文最有记忆点的一句。
-   - 4 条禁忌：严禁整段全用 **...** 包裹；严禁零碎标 2–4 字普通名词/虚词或纯背景铺垫；严禁跨换行（**不能\n换行**）、嵌套或漏闭合 **；严禁编造原文未提及的事实。</pre>
+3. 推荐参数（调用 window.QuoraStudio.generateThread(input) 或填写网页表单）：
+   - preset: 默认 "quora-editorial"（可选 "ivory-ink" / "noir-gold" / "reddit-flame"）
+   - platform: "Quora" 或 "Reddit"，搭配 community 与 issue_tag
+   - exportVideo: true（同时导出 3:4 套图 PNG + 9:16 翻页 MP4 + publish.md + source.json ZIP 包）</pre>
     </section>
 
-    <section class="guide-card" aria-label="7类高张力方向">
-      <h2>2. 7 类高张力选题方向</h2>
+    <section class="guide-card" aria-label="V2 双语杂志模板与自动拆分">
+      <h2>2. V2 四大杂志视觉主题与智能双卡拆分</h2>
       <ul>
-        <li><strong>爽文反击</strong>：职场或生活中用规则绝地反击、结局解气的真实经历（<code>malicious compliance / petty revenge / instant karma</code>）。</li>
-        <li><strong>行业内幕</strong>：从业者揭秘的反常识行业真相与信息差（<code>industry secrets / former employee</code>）。</li>
-        <li><strong>离奇经历</strong>：真实可核验、自带悬念或强反转的亲历故事（<code>plot twist / unexplained real life experience</code>）。</li>
-        <li><strong>神回复</strong>：高能反差、一针见血或把人怼到哑口无言的问答（<code>cleverest comeback / shut someone down</code>）。</li>
-        <li><strong>职场成长</strong>：具体困境、踩坑代价与关键转折（<code>career mistake / interview lesson</code>）。</li>
-        <li><strong>海外见闻</strong>：强烈文化冲击与潜规则反差（<code>culture shock / unwritten rule living abroad</code>）。</li>
-        <li><strong>冷知识</strong>：反常识但可独立核实的硬核发现（<code>counterintuitive fact sounds fake actually true</code>）。</li>
+        <li><code>quora-editorial</code>（默认主推）：绯红渐变封面 + 暖白档案纸内页 + 荧光笔下划线高亮 + <code>EXPRESSION NOTE</code> 地道表达卡片。</li>
+        <li><code>ivory-ink</code>：米白暖纸封面与内页，明黄荧光笔高对比阅读感。</li>
+        <li><code>noir-gold</code>：深炭黑金深夜特刊风格，香槟金胶囊高亮。</li>
+        <li><code>reddit-flame</code>：Reddit 橙红渐变封面 + 细边框纯白内页卡片 + 蜜桃色荧光划线。</li>
       </ul>
+      <p>当单条回答的英文原文 + 中文精译 + <code>EXPRESSION NOTE</code> 超过单卡舒适阅读高度时，渲染器会自动拆分为连续两张卡片（先 <code>EN + 地道表达卡</code> 附带 <code>∨ 左滑看中文精译</code>，再接 <code>ZH 精译卡</code>），绝不强行缩字或裁切。</p>
     </section>
 
-    <section class="guide-card" aria-label="高亮规则与禁忌">
-      <h2>3. 高能金句荧光高亮（<code>**...**</code>）三段式规则与 4 条禁忌</h2>
-      <p>渲染引擎与 3:4 卡片会自动剥离 <code>**</code>，并绘制圆角半透明荧光胶囊高亮 + 高对比度文字（<code>night</code> 暖金胶囊、<code>paper</code> 琥珀胶囊、<code>obsidian</code> 薄荷底亮黄字）。</p>
-      <ol>
-        <li><strong>首段（黄金 3 秒钩子）</strong>：标出最反常的结果、代价或冲突核心。</li>
-        <li><strong>中段（情绪骤变 / 剧情反转）</strong>：标出局势逆转或反杀那一刀。</li>
-        <li><strong>尾声（高余韵金句 / 态度转变）</strong>：标出最有记忆点的收束句。</li>
-      </ol>
-      <h3>4 条硬性禁忌</h3>
-      <ul>
-        <li>严禁把整段全部用 <code>**...**</code> 包裹（整段高亮等于没有视觉重心）。</li>
-        <li>严禁零碎标 2–4 字的普通名词或虚词，严禁高亮纯背景铺垫句。</li>
-        <li>严禁跨换行（<code>**不能\n换行**</code>）、严禁嵌套或遗漏闭合 <code>**</code>。</li>
-        <li>每段 1–2 句（15–45 字），段间空一行；结尾严禁“这提醒我们/我们要学会”式说教，必须停在二选一或强代入提问。</li>
-      </ul>
+    <section class="guide-card" aria-label="7类高张力方向与经典长文规范">
+      <h2>3. 经典滚动长文（9:16）规范与 7 类高张力方向</h2>
+      <p>若切换到「经典滚动长文」模式（或调用 <code>window.QuoraStudio.generate(input)</code>），优先覆盖 <code>爽文反击</code>、<code>行业内幕</code>、<code>离奇经历</code>、<code>神回复</code>、<code>职场成长</code>、<code>海外见闻</code>、<code>冷知识</code>，并遵守 3 段式 <code>**8–22 字金句高亮**</code>（首段 3 秒钩子 / 中段反转 / 尾声金句）与 4 条禁忌（禁整段全标、禁 2–4 字碎片词、禁跨换行、禁说教总结）。</p>
+      <pre id="bot-prompt-text"></pre>
     </section>
 
-    <section class="guide-card" aria-label="Tom S 同题正反改写对比">
-      <h2>4. Tom S 同题正反改写对比（Before / After）</h2>
-      <p>以下仅作结构与高亮落点示范；实际改写必须忠于真实 Quora 回答事实，不得虚构原文没有的数字或桥段。</p>
-      <div class="guide-compare">
-        <div>
-          <h3>❌ 平淡第三人称摘要</h3>
-          <pre>Tom S 在 Quora 上回忆了自己多年前的一段面试经历。当时他已经通过了六轮面试，进入最后和高管的谈话。由于之前喝了咖啡，他在开场前先去了趟洗手间，前后只花了两分钟。然而回来之后，这位高管对他的态度变得很冷淡，并很快结束了面试，他最终也没拿到这份工作。这提醒我们，在重要面试前要做好时间管理。</pre>
-        </div>
-        <div>
-          <h3>✅ 3 段式 <code>**高亮**</code> + 第一人称短句</h3>
-          <pre>连过六轮高管面试，**我却因为中途去了趟洗手间，眼睁睁看着到手的职位飞了**。
-
-终面之前我已经在会议室坐了好几个小时，趁着大老板还没进来，我问助理能不能先去趟洗手间，前前后后不到两分钟。
-
-**可等我推门回来，对方的态度肉眼可见地冷了下来**，没聊几句就草草送客。
-
-从那以后，只要轮到我面试别人，**开场第一句话永远是问对方要不要先歇口气**；想去洗手间，我亲自带路。
-
-换作你在终面现场突然内急，会选择硬憋到底，还是像他一样坦然提出？</pre>
-        </div>
-      </div>
-    </section>
-
-    <section class="guide-card" aria-label="input.json 与浏览器接口">
-      <h2>5. 完整 <code>input.json</code> 示范与浏览器 / CLI 接口</h2>
-      <pre>{
-  "title": "连过六轮高管面试，我却因上趟厕所丢了Offer？",
-  "text": "连过六轮高管面试，**我却因为中途去了趟洗手间，眼睁睁看着到手的职位飞了**。\n\n终面之前我已经在会议室坐了好几个小时，趁着大老板还没进来，我问助理能不能先去趟洗手间，前前后后不到两分钟。\n\n**可等我推门回来，对方的态度肉眼可见地冷了下来**，没聊几句就草草送客。\n\n从那以后，只要轮到我面试别人，**开场第一句话永远是问对方要不要先歇口气**；想去洗手间，我亲自带路。\n\n换作你在终面现场突然内急，会选择硬憋到底，还是像他一样坦然提出？",
-  "author": "Tom S",
-  "url": "https://www.quora.com/What-is-the-most-unfair-reason-you-did-not-get-a-job/answer/Tom-S-1",
-  "kind": "爆款二创改写",
-  "duration": 0,
-  "theme": "night",
-  "fontSize": "medium",
-  "bgMode": "dynamic",
-  "music": "builtin",
-  "musicStart": 0,
-  "musicVolume": 0.65
-}</pre>
-      <p>页面公开 <code>window.QuoraStudio.generate(input, { onProgress })</code> 与 <code>window.QuoraStudio.GUIDE</code>；Node.js CLI 用法：</p>
-      <pre>node tools/generate.cjs examples/input.json output --channel chrome
-node tools/generate.cjs examples/input.json output --music path/to/bgm.mp3 --channel chrome</pre>
-      <p><code>--music</code> 支持 <code>.mp3</code>、<code>.wav</code>、<code>.m4a</code>、<code>.aac</code>、<code>.ogg</code>、<code>.flac</code>、<code>.mp4</code>、<code>.mov</code>。</p>
+    <section class="guide-card" aria-label="thread-input.json 与 CLI">
+      <h2>4. V2 完整 <code>thread-input.json</code> 示范与浏览器 / CLI 接口</h2>
+      <p>完整示例见 <a href="./examples/thread-input.json">./examples/thread-input.json</a>。<code>pages/tools/generate.cjs</code> 会自动识别输入 JSON 中是否包含 <code>answers</code> 数组并切换调用 <code>generateThread</code> 或 <code>generate</code>：</p>
+      <pre>node tools/generate.cjs examples/thread-input.json output --channel chrome
+node tools/generate.cjs examples/thread-input.json output --music path/to/bgm.mp4 --channel chrome</pre>
+      <p>页面公开 <code>window.QuoraStudio.generateThread(input, { onProgress })</code> 与 <code>window.QuoraStudio.THREAD_GUIDE</code>（返回 <code>{ cards, cardLabels, cover, video, notes, kit, seconds }</code>），并保留 <code>generate(input, { onProgress })</code> 与 <code>GUIDE</code>。</p>
     </section>
 
     <section class="guide-card" aria-label="本地 POST 接口示范">
-      <h2>6. 本地工作台（<code>http://127.0.0.1:8765</code>）POST 接口完整流程</h2>
+      <h2>5. 本地工作台（<code>http://127.0.0.1:8765</code>）V2 HTTP POST 完整流程</h2>
       <p>所有写请求须携带请求头 <code>X-Local-Token</code>（从 <code>GET /session.js</code> 获取）。</p>
-      <pre>1) POST /api/simple
-{
-  "title": "连过六轮高管面试，我却因上趟厕所丢了Offer？",
-  "alt_titles": ["面到第七轮实在憋不住，回来后老板变脸了"],
-  "caption": "面试到底是在看能力，还是在看服从测试？ #职场故事",
-  "scroll_text": "连过六轮高管面试，**我却因为中途去了趟洗手间，眼睁睁看着到手的职位飞了**。\n\n...",
-  "kind": "爆款二创改写",
-  "theme": "night",
-  "font_size": "medium",
-  "bg_mode": "dynamic",
-  "music_mode": "builtin",
-  "music_start": 0,
-  "music_volume": 0.65
-}
+      <pre>1) POST /api/deck-demo          # 直接创建/载入双语杂志演示草稿
+   或 POST /api/simple          # 提交含 deck 对象（preset/platform/question_zh/answers/ending_question）的草稿
 
-2) （可选）POST /api/jobs/&lt;id&gt;/music
-   请求体：音频或 .mp4/.mov 原始二进制流
-   请求头：X-Local-Token, X-Expected-Revision, X-Filename, Content-Length
+2) （可选）POST /api/jobs/&lt;id&gt;/deck-ai   # 用已配置大模型把长文自动提炼为双语杂志 deck
 
-3) POST /api/jobs/&lt;id&gt;/render
+3) POST /api/jobs/&lt;id&gt;/deck-cards        # 导出 3:4 双语杂志套图（返回 202，结果写入 job.deck_export）
+   {"expected_revision": 1}
+
+4) POST /api/jobs/&lt;id&gt;/deck-video        # 导出 9:16 翻页视频 MP4（返回 202，结果写入 job.exports）
    {"expected_revision": 1, "resolution": "1080"}
 
-4) POST /api/jobs/&lt;id&gt;/cards
-   {"expected_revision": 1}</pre>
+5) 经典长文接口仍完整保留：POST /api/jobs/&lt;id&gt;/music、/render、/cards</pre>
       <p><a class="button primary" href="./">← 返回工作台开始制作</a></p>
     </section>
   </main>

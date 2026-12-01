@@ -1,189 +1,87 @@
-# 用 Quora Studio 生成中文滚动文案视频
+# 用 Quora Studio 生成中文双语杂志卡片与滚动视频
 
-收到任务后，先搜索和核对 Quora 回答，再编写中文稿并调用工作台（在线 Pages 版或本地 `http://127.0.0.1:8765` POST 接口）。交付视频、封面、文案和来源记录。选题与二创/翻译由执行任务的助手完成，工作台负责渲染和打包。[打开工作台](https://pkc-www.github.io/quora-studio/)
+收到任务后，先搜索和核对 Quora / Reddit 回答，再编排内容并调用工作台（在线 Pages 版或本地 `http://127.0.0.1:8765` POST 接口）。[打开工作台](https://pkc-www.github.io/quora-studio/) · [浏览器网页版指南](./guide.html) · [V2 示例 JSON](./examples/thread-input.json)
 
-你需要能操作支持 H.264 编码的 Chrome 或 Edge，运行下方的 Node.js 脚本，或直接调用本地工作台的 HTTP POST 接口。只可读取网页的助手可以完成选题、取证和输入 JSON，再将 JSON 交给可运行浏览器的执行器或本地工作台脚本。
+V2 工作台默认主推 **「✦ 双语杂志卡片（小红书/抖音主推）」**（一问多答 3:4 杂志套图 + 9:16 翻页视频），并完整保留 **「经典滚动长文」**（9:16 竖屏滚动视频）。
 
 ## 筛选回答
 
-1. 先确定方向。短视频高完播优先覆盖 7 类高张力方向：`爽文反击`（职场/生活用规则反击）、`行业内幕`（从业者揭秘信息差）、`离奇经历`（强反转真实遭遇）、`神回复`（机智犀利回怼）、`职场成长`（具体困境与代价）、`海外见闻`（地区与年代反差）、`冷知识`（反常识可核实发现）。
-2. 用 Quora 站内搜索和公开网页搜索找候选。保留真实的回答永久链接、页面显示的署名、回答主题和可访问状态。打开具体回答核对正文和上下文。遇到登录墙、删除、截断或其他访问限制时，跳过该回答。只有问题页链接而无法定位回答的候选也跳过。
-3. 比较同一方向至少三个候选。逐条记录实际看见的互动指标、显示值、取证时间（ISO 8601，含时区）和来源 URL。问题页的累计指标只能归给问题。别把搜索排名、抓取时间、问题的总浏览量或搜索引擎摘要当成回答热度。近似值如 `1.2K` 保留原样。
-4. 若要声称近期升温，至少在两个可比较时刻查看同一对象、同一口径的指标。记录间隔和可核实的差值，例如「24 小时内赞同由 38 到 51」。空白指标用缺失状态记录。取不到第二次可比观测时，只能给出当前看到的互动量。没有足够互动证据就标为「候选故事」或换题，标题、视频、封面和发布文案都避免使用「热门」「爆火」「热度上涨」。
-5. 给每个候选的受众相关性、故事可读性、可核验性和互动证据各打 0–2 分，附一句评分依据。来源不可核验、使用权限不满足所选方式的候选先淘汰。用回答 URL 和叙事要点与已做清单去重，选分数最高且角度有差异的一条。比较时按相同互动指标和时间窗口解释分数，无法观察的候选其互动证据记 0。
+1. **优先覆盖 7 类高张力方向**：`爽文反击`（规则反击）、`行业内幕`（信息差揭秘）、`离奇经历`（强反转亲历）、`神回复`（一针见血回怼）、`职场成长`（真实困境与代价）、`海外见闻`（文化冲突）、`冷知识`（反常识可核实发现）。
+2. **严格核验来源与数字**：保留真实的回答永久链接、页面显示的作者名和真实互动指标。严禁编造虚假点赞数、评论数、对话或反转。无法获取赞同/评论数时留空（渲染器会自动展示 `VERIFIED THREAD · 双语精读`）。
+3. **多答选优（V2 杂志模式推荐 1 个痛点问题 + 3–6 条递进神回复）**：
+   - 第 1 条回答放全篇最犀利简短的 2 句钩子（3 秒抓眼球）；
+   - 中间回答放认知反差、行业内幕或扎实方法论，并提炼 1–3 个 `vocab` 地道表达（提升收藏率）；
+   - 最后一条回答放有画面感或情感共鸣的真实故事（较长回答会自动拆分为「EN+地道表达卡」与「ZH精译卡」）；
+   - 尾卡用 `ending_question` 抛二选一争议提问，搭配 `cta_badge` / `cta_text` 引导关注与收藏。
 
-## 编写中文稿
+## `**荧光高亮**` 写法规范
 
-可从以下检索式开始，把英语关键词换成任务指定的方向。打开搜索结果后，以页面上实际可见、可复核的回答为准。
+`render.py`、`pages/renderer.js` 与 3:4 杂志卡片会自动剥离正文中的 `**` 标记：
+- 在浅色纸面内页（`quora-editorial` / `ivory-ink` / `reddit-flame`）绘制下半部荧光笔划线高亮；
+- 在深色背景（封面 / 尾卡 / `noir-gold` / 经典长文）绘制圆角半透明胶囊高亮 + 高对比文字。
 
-```text
-site:quora.com inurl:/answer/ "malicious compliance"
-site:quora.com inurl:/answer/ "career mistake"
-site:quora.com inurl:/answer/ "clever comeback"
-```
+### 规则与 4 条禁忌
 
-在输入 JSON 的 `evidence` 对象中，可以用 `observations` 数组记录每次观测，用 `assessment` 解释选择依据，并用 `reuseBasis` 记录授权或选择摘要/二创方式的依据。每条观测记录 `observedAt`、`answerUrl` 和实际显示的 `upvotesDisplay` 等字段。缺失指标填 `null`。时间使用真实观测时间，精确差值仅用精确计数计算。证据会写入 ZIP 中的 `source.json`，总长度限制为 8 KB。
+- **V2 双语杂志卡片**：每条回答的英文 `en` 用 `**...**` 标出 1–2 处核心地道表达（2–8 个英文词）；中文 `zh` 用 `**...**` 标出 1–2 处核心反转或金句（严格 **8–22 个汉字**）。
+- **经典滚动长文**：全篇标注 **2–4 处**（每处严格 **8–22 个汉字**）：① 首段黄金 3 秒钩子、② 中段情绪骤变/反转刀刃、③ 尾声高余韵金句。
+- **4 条硬性禁忌**：
+  1. 严禁把整段全部用 `**...**` 包裹；
+  2. 严禁零碎标 2–4 字的普通名词/虚词或纯背景铺垫；
+  3. 严禁跨换行（`**不能\n换行**`）、嵌套或遗漏闭合 `**`；
+  4. 严禁编造原文不存在的事实、数字或说教式结尾（「这提醒我们/我们要学会」）。
 
-- 记录准确的回答 URL 与页面显示的作者名。将未经证实的个人经历写成「作者称」或「作者回忆」（或保留作者立场与事实边界）。冷知识和可能误导读者的数据用可靠来源独立核实，严禁编造原文不存在的数据、人物或反转。
-- **默认推荐「爆款二创改写」或「神回复卡点」**：为提高短视频 3 秒完播与评论互动率，默认优先采用 `爆款二创改写`（故事/内幕/经历类）或 `神回复卡点`（高能回怼/短反转类），用第一人称短句重述真实事实，不新增原文没有的场景或数据。
-- **可选模式「中文摘要编译」**：若任务需要客观资讯感，阅读完整回答后用自己的语言重述关键事实和观点，保留限定条件，避免大段复刻原文，也不要在素材包收录未经授权的原文全文。
-- **可选模式「全文翻译」**：仅在取得完整、可访问且允许翻译与再发布的原文时使用，记录授权依据和适用范围，按原作者的观点、顺序和语气译完整篇并标注译者说明。来源许可不清时改做 `爆款二创改写` / `中文摘要编译` 或换稿。
-- **「原创」**：按原创标注，给出实际署名，来源 URL 可留空。示例 JSON 是原创，未使用 Quora 来源或热度数据。
-
-### 高能金句荧光高亮（`**...**`）写法规范
-
-`render.py`、`pages/renderer.js` 以及 3:4 图文卡片会自动剥离正文中的 `**` 标记，并在视频和卡片上将其渲染为**圆角半透明荧光高亮胶囊 + 高对比度醒目文字**（`night` 暖金胶囊、`paper` 琥珀胶囊、`obsidian` 亮黄文字+薄荷底胶囊）。
-
-**三段式高亮落点公式（全篇 2–4 处，每处严格控制在 8–22 个汉字）**：
-
-1. **首段（黄金 3 秒钩子）**：标出最反常的结果、代价或冲突核心。  
-   例：`连过六轮高管面试，**我却因为中途去了趟洗手间，眼睁睁看着到手的职位飞了**。`
-2. **中段（情绪骤变 / 剧情反转）**：标出局势逆转或反杀那一刀。  
-   例：`**可等我推门回来，对方的态度肉眼可见地冷了下来**，没聊几句就草草送客。`
-3. **尾声（高余韵金句 / 态度转变）**：标出最有记忆点的收束句。  
-   例：`从那以后，只要轮到我面试别人，**开场第一句话永远是问对方要不要先歇口气**；想去洗手间，我亲自带路。`
-
-**4 条硬性禁忌**：
-
-- 严禁把整段全部用 `**...**` 包裹（整段高亮等于没有视觉重心）。
-- 严禁零碎标 2–4 字的普通名词或虚词，也严禁高亮纯背景铺垫句。
-- 严禁跨换行（`**不能\n换行**`）、严禁嵌套或遗漏闭合 `**`。
-- 每段保持 1–2 句（约 15–45 字），段间空一行（`\n\n`）；结尾严禁“这提醒我们/我们要学会”式说教，必须停在二选一或强代入感的评论区站队提问。
-
-### 正反改写对比示范（Before / After）
-
-> 以下对比仅作结构与高亮落点示范，真实任务必须严格忠于所读 Quora 原文事实，不得虚构细节。
-
-❌ **平淡第三人称直译/摘要（留存低、无高亮节奏）**：
-
-```text
-Tom S 在 Quora 上回忆了自己多年前的一段面试经历。当时他已经通过了六轮面试，进入最后和高管的谈话。由于之前喝了咖啡，他在开场前先去了趟洗手间，前后只花了两分钟。然而回来之后，这位高管对他的态度变得很冷淡，并很快结束了面试，他最终也没拿到这份工作。这提醒我们，在重要面试前要做好时间管理。
-```
-
-✅ **高完播 3 段式 `**荧光高亮**` + 第一人称短句 + 争议尾问**：
-
-```text
-连过六轮高管面试，**我却因为中途去了趟洗手间，眼睁睁看着到手的职位飞了**。
-
-终面之前我已经在会议室坐了好几个小时，趁着大老板还没进来，我问助理能不能先去趟洗手间，前前后后不到两分钟。
-
-**可等我推门回来，对方的态度肉眼可见地冷了下来**，没聊几句就草草送客。
-
-后来我才明白，有些老板根本不是在考专业能力，而是在用近乎苛刻的服从测试试探边界。
-
-从那以后，只要轮到我面试别人，**开场第一句话永远是问对方要不要先歇口气**；想去洗手间，我亲自带路。
-
-换作你在终面现场突然内急，会选择硬憋到底，还是像他一样坦然提出？
-```
-
-## JSON 输入与本地 POST 接口完整示范
-
-### 1. Pages 静态工作台 / `generate.cjs` 完整 `input.json` 示范
+## V2 JSON 输入（`thread-input.json`）
 
 ```json
 {
-  "title": "连过六轮高管面试，我却因上趟厕所丢了Offer？",
-  "text": "连过六轮高管面试，**我却因为中途去了趟洗手间，眼睁睁看着到手的职位飞了**。\n\n终面之前我已经在会议室坐了好几个小时，趁着大老板还没进来，我问助理能不能先去趟洗手间，前前后后不到两分钟。\n\n**可等我推门回来，对方的态度肉眼可见地冷了下来**，没聊几句就草草送客。\n\n从那以后，只要轮到我面试别人，**开场第一句话永远是问对方要不要先歇口气**；想去洗手间，我亲自带路。\n\n换作你在终面现场突然内急，会选择硬憋到底，还是像他一样坦然提出？",
-  "author": "Tom S",
-  "url": "https://www.quora.com/What-is-the-most-unfair-reason-you-did-not-get-a-job/answer/Tom-S-1",
-  "kind": "爆款二创改写",
-  "duration": 0,
-  "theme": "night",
-  "fontSize": "medium",
-  "bgMode": "dynamic",
+  "preset": "quora-editorial",
+  "platform": "Quora",
+  "community": "Quora 高赞精选",
+  "issue_tag": "职场真话 · 双语精读",
+  "question_zh": "职场与人生里，**最让人醍醐灌顶的真话**是什么？",
+  "question_en": "What is the hardest truth about work and life that took you years to accept?",
+  "question_author": "Quora 精选热议",
+  "upvotes": "24.6K",
+  "comments": "860",
+  "answers": [
+    {
+      "author": "Rohan Kamath",
+      "meta": "资深工程师 · 19.7K 赞同",
+      "upvotes": "19.7K",
+      "en": "Nobody is going to **speak up for you** if you stay silent while drowning.",
+      "zh": "如果你在快撑不住时还选择沉默，**没有任何人会替你开口**。",
+      "vocab": [{ "phrase": "speak up for oneself", "meaning": "为自己发声、主动争取" }]
+    }
+  ],
+  "ending_question": "这三条真实教训里，**哪一条最戳中你现在的处境**？",
+  "cta_badge": "QUORA · 每日双语视野",
+  "cta_text": "关注主页，每天 3 分钟读懂全球高赞问答 · 收藏复习地道英语表达",
   "music": "builtin",
   "musicStart": 0,
   "musicVolume": 0.65,
-  "evidence": {
-    "observations": [
-      {
-        "observedAt": "2026-12-01T10:00:00+08:00",
-        "answerUrl": "https://www.quora.com/What-is-the-most-unfair-reason-you-did-not-get-a-job/answer/Tom-S-1",
-        "upvotesDisplay": "1.2K"
-      }
-    ],
-    "assessment": "冲突在首句成立，中段反转明确，适合第一人称口语短句改写。",
-    "reuseBasis": "基于公开可访问回答进行爆款二创改写，保留原作者立场与事实边界。"
-  }
+  "exportVideo": true
 }
 ```
 
-### 2. 本地工作台（`http://127.0.0.1:8765`）HTTP POST 完整流程
-
-本地服务所有写接口均需携带 `X-Local-Token` 请求头。先请求 `GET /session.js` 提取 token，再依次创建草稿、可选上传音乐、导出 9:16 视频与 3:4 图文卡片：
-
-1. **获取 Token**：`GET http://127.0.0.1:8765/session.js`（解析响应中的 `X-Local-Token` 字符串）。
-2. **创建滚动文案草稿**：`POST http://127.0.0.1:8765/api/simple`
-
-```json
-{
-  "title": "连过六轮高管面试，我却因上趟厕所丢了Offer？",
-  "alt_titles": [
-    "面到第七轮实在憋不住，回来后老板变脸了",
-    "差一步拿下高管职位，毁在不敢喊停的那两分钟"
-  ],
-  "caption": "面试到底是在看能力，还是在看服从测试？换作你当时会怎么选？ #职场故事 #面试经历",
-  "scroll_text": "连过六轮高管面试，**我却因为中途去了趟洗手间，眼睁睁看着到手的职位飞了**。\n\n**可等我推门回来，对方的态度肉眼可见地冷了下来**，没聊几句就草草送客。\n\n从那以后，只要轮到我面试别人，**开场第一句话永远是问对方要不要先歇口气**。\n\n换作你在终面现场突然内急，会选择硬憋到底，还是坦然提出？",
-  "author": "Tom S",
-  "url": "https://www.quora.com/What-is-the-most-unfair-reason-you-did-not-get-a-job/answer/Tom-S-1",
-  "kind": "爆款二创改写",
-  "duration": 0,
-  "theme": "night",
-  "font_size": "medium",
-  "bg_mode": "dynamic",
-  "music_mode": "builtin",
-  "music_start": 0,
-  "music_volume": 0.65
-}
-```
-
-响应会返回带 `id` 和 `revision` 的 job 对象（如 `revision: 1`）。
-
-3. **（可选）上传自定义背景音乐或视频提取音轨**：`POST http://127.0.0.1:8765/api/jobs/<id>/music`  
-   请求体为音频或 `.mp4`/`.mov` 文件的**原始二进制字节流**，请求头需包含：
-   - `X-Local-Token: <TOKEN>`
-   - `X-Expected-Revision: 1`
-   - `X-Filename: bgm.mp3`（中文文件名请做 URL 编码）
-   - `Content-Length: <字节数>`  
-   上传成功会自动把 `music_mode` 设为 `"upload"`，并返回一个递增后的新 `revision`（例如 `2`）。
-4. **触发 9:16 滚动视频导出**：`POST http://127.0.0.1:8765/api/jobs/<id>/render`
-
-```json
-{
-  "expected_revision": 1,
-  "resolution": "1080"
-}
-```
-
-（若刚上传过音乐，请使用更新后的 `revision`；快速预览可传 `"resolution": "540"`。）
-
-5. **触发 3:4 图文卡片导出**：`POST http://127.0.0.1:8765/api/jobs/<id>/cards`
-
-```json
-{
-  "expected_revision": 1
-}
-```
-
-导出或卡片生成为异步后台任务（返回 `202`），可轮询 `GET /api/state` 直到 `job.status === "ready"`，再从 `job.exports[0]`（`video` / `cover` / `kit`）与 `job.card_export`（`cards` / `kit`）下载成片。
-
-## 在浏览器里操作
-
-1. 打开工作台，填写标题、中文稿（用 `**文字**` 高亮 2–4 处 8–22 字金句）、作者、来源和内容类型（`爆款二创改写` / `神回复卡点` / `中文摘要编译` / `全文翻译` / `原创`）。选择时长、配乐（支持上传 MP3/WAV/M4A/AAC/OGG/FLAC 或从 MP4/MOV 视频提取音轨，并支持试听、设置起始切入秒数与音量）、排版主题（深色夜读 / 暖纸墨字 / 极简纯黑）、正文字号（小号 / 标准 / 大号）与背景质感（纯净纯色 / 动态呼吸光影），再开始生成。
-2. 播放 MP4，检查开头和结尾、文字滚动是否完整、金句高亮胶囊是否准确、中文字幕是否有缺字以及配乐淡入淡出是否符合设置。查看封面裁切、纯文本、发布文案、来源元数据。
-3. 下载 ZIP（文件名自动带上标题前缀）。包内应包含 `final.mp4`、`cover.png`、`copy.txt`、`publish.md`、`source.json`。最终交付 ZIP 和按需单列的视频、封面及文案。说明所用内容类型、回答 URL 和证据状态，不自动投稿。
-
-## 通过 Node.js 自动生成
-
-在执行机器上安装 Node.js 和支持 H.264 编码的桌面 Chrome。首次运行可以用下面的命令取得脚本，并先用原创示例验证下载。已有仓库副本时从安装依赖这一步开始。[示例 JSON](https://pkc-www.github.io/quora-studio/examples/input.json) · [CLI 源文件](https://pkc-www.github.io/quora-studio/tools/generate.cjs)
+## 通过 Node.js 自动生成（`tools/generate.cjs`）
 
 ```powershell
-git clone https://github.com/pkc-www/quora-studio.git
-cd quora-studio
 npm install --no-save --no-package-lock playwright
-node tools/generate.cjs examples/input.json output --channel chrome
+node tools/generate.cjs examples/thread-input.json output --channel chrome
+node tools/generate.cjs examples/input.json output --music path/to/bgm.mp4 --channel chrome
 ```
 
-每次运行会在指定输出目录下新建唯一的 `quora-*` 子目录。使用系统 Chrome 可传 `--channel chrome`，自定义 Chrome 可传 `--chrome "C:\Program Files\Google\Chrome\Application\chrome.exe"`。需要自定义本地背景音乐或从视频提取音轨时可传 `--music path/to/bgm.mp3`（支持 `.mp3`、`.wav`、`.m4a`、`.aac`、`.ogg`、`.flac`、`.mp4`、`.mov`，会自动设为 `upload` 模式）。默认网址为部署后的工作台，预览或本地测试可用 `--url http://127.0.0.1:8080/`。使用 `--timeout 600000` 可调整页面加载与生成的超时上限（毫秒）。CLI 只执行生成和下载。生成后仍需按上节检查内容。
+`generate.cjs` 会自动检测输入 JSON 中是否包含 `answers` 数组：有则调用 `window.QuoraStudio.generateThread(input)` 并下载全部 `card-01.png..card-0N.png`、可选 `final.mp4`、`publish.md` 与 `quora-studio.zip`；否则调用 `window.QuoraStudio.generate(input)`。`--music` 支持 `.mp3`、`.wav`、`.m4a`、`.aac`、`.ogg`、`.flac`、`.mp4`、`.mov`。
 
-页面公开 `window.QuoraStudio.generate(input, { onProgress } = {})`。输入包含 `title`、`text`（支持 `**文字**` 内联高亮）、`author`、`url`、`kind`（爆款二创改写 / 神回复卡点 / 中文摘要编译 / 全文翻译 / 原创）、`duration`（0 自动或 15–180 秒）、`music`（upload / builtin / none）、可选的 `audioFile`（`Blob`/`File`，当 `music === 'upload'` 时必填）、可选的 `musicStart`（`0..3600` 秒，默认 `0`）、可选的 `musicVolume`（`0.1..1.0`，默认 `0.65`）、可选的 `theme`（`night` / `paper` / `obsidian`，默认 `night`）、可选的 `fontSize`（`small` / `medium` / `large`，默认 `medium`）、可选的 `bgMode`（`solid` / `dynamic`，默认 `solid`），以及可选的对象 `evidence`。返回 Promise，其结果包含 `video`、`cover`、`copy`、`notes`、`kit` 五个 Blob 和时长 `seconds`。
+页面同时公开 `window.QuoraStudio.THREAD_GUIDE` 与 `window.QuoraStudio.GUIDE` 供自动化 Bot 直接读取。
+
+## 本地工作台（`http://127.0.0.1:8765`）HTTP POST 接口
+
+所有写接口需携带 `X-Local-Token`（从 `GET /session.js` 获取）：
+- `POST /api/deck-demo`：创建/返回双语杂志演示草稿；
+- `POST /api/simple`：创建含 `deck` 对象或经典 `scroll_text` 的草稿；
+- `POST /api/jobs/<id>/deck-ai`：调用文本服务将长文提炼为 `deck`；
+- `POST /api/jobs/<id>/deck-cards`：导出 3:4 双语杂志套图（`{"expected_revision": ...}`）；
+- `POST /api/jobs/<id>/deck-video`：导出 9:16 翻页视频（`{"expected_revision": ..., "resolution": "1080"}`）；
+- `POST /api/jobs/<id>/music`：上传音频或 `.mp4`/`.mov` 原始字节流提取音轨；
+- `POST /api/jobs/<id>/render` / `/cards`：经典长文视频与 3:4 故事卡片导出。
