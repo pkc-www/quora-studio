@@ -291,7 +291,7 @@ progress { width: 100%; margin-top: 16px; accent-color: var(--green); }
 #deck-preview[data-kind="cover"] .deck-pv-mast,
 #deck-preview[data-kind="closing"] .deck-pv-mast { color: var(--dk-cover-muted); }
 .deck-pv-tag { background: var(--dk-badge-bg); color: var(--dk-badge-ink); padding: 2px 8px; border-radius: 99px; font-size: .65rem; font-weight: 600; }
-.deck-pv-title { margin: 2px 0; font-size: .98rem; line-height: 1.42; font-family: "Quora CJK Heavy", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; font-weight: 900; -webkit-text-stroke: 0.45px currentColor; }
+.deck-pv-title { margin: 2px 0; font-size: .98rem; line-height: 1.42; font-family: "Quora CJK Heavy", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; font-weight: 700; }
 .deck-pv-card { background: var(--dk-card-bg); color: var(--dk-ink); border: 1.5px solid var(--dk-card-border); border-radius: 10px; padding: 11px 12px; display: flex; flex-direction: column; gap: 8px; }
 .deck-pv-author { font-weight: 700; font-size: .76rem; }
 .deck-pv-muted { font-size: .68rem; color: var(--dk-muted); }

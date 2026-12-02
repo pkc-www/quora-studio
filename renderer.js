@@ -1347,17 +1347,17 @@
 
     // Large Chinese headline with highlight capsules.
     const maxHeadlineRows = coverImg ? 3 : 4;
-    let headlineSize = coverImg ? 62 : 68;
+    let headlineSize = coverImg ? 60 : 65;
     let headlineRuns = [];
-    for (; headlineSize >= 46; headlineSize -= 4) {
-      setFont(context, headlineSize, '900', COVER_HEADLINE_FONT_STACK);
-      headlineRuns = wrapRuns(context, spec.question_zh, innerW - 16, true);
+    for (; headlineSize >= 44; headlineSize -= 4) {
+      setFont(context, headlineSize, '700', COVER_HEADLINE_FONT_STACK);
+      headlineRuns = wrapRuns(context, spec.question_zh, innerW - 10, true);
       if (headlineRuns.length <= maxHeadlineRows) break;
     }
     const headlineLineH = Math.round(headlineSize * 1.38);
-    const headlineStroke = Math.max(2.4, Number((headlineSize * 0.042).toFixed(1)));
-    let y = 182;
-    setFont(context, headlineSize, '900', COVER_HEADLINE_FONT_STACK);
+    const headlineStroke = Math.max(1.0, Number((headlineSize * 0.02).toFixed(1)));
+    let y = 184;
+    setFont(context, headlineSize, '700', COVER_HEADLINE_FONT_STACK);
     for (const runs of headlineRuns.slice(0, maxHeadlineRows)) {
       drawDeckRuns(context, runs, margin, y, headlineSize, preset.coverInk, preset.coverHlBg, preset.coverHlInk, preset.coverDarkHl, headlineStroke);
       y += headlineLineH;
@@ -1582,7 +1582,7 @@
     const fontSample = Array.from(new Set(Array.from(textPieces.filter(Boolean).join('')))).join('');
     await Promise.all([
       document.fonts.load('42px "Quora CJK"', fontSample),
-      document.fonts.load('900 68px "Quora CJK Heavy"', fontSample).catch(() => []),
+      document.fonts.load('700 65px "Quora CJK Heavy"', fontSample).catch(() => []),
     ]);
     onProgress(5);
 
