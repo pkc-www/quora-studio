@@ -60,6 +60,7 @@
   const KINSOKU_NO_START = new Set('，。！？；：、）》】”’」』〉》…—,.!?;:)]}');
   const KINSOKU_NO_END = new Set('（《【“‘「『〈([{');
   const FONT_STACK = '"Quora CJK", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif';
+  const COVER_HEADLINE_FONT_STACK = '"Quora CJK Heavy", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", "Quora CJK", sans-serif';
   const musicUrl = new URL('assets/music.aac', document.currentScript.src);
   const nextTask = () => new Promise(resolve => setTimeout(resolve, 0));
 
@@ -88,8 +89,8 @@
     return [surface, context];
   }
 
-  function setFont(context, size) {
-    context.font = `${size}px ${FONT_STACK}`;
+  function setFont(context, size, weight = '400', stack = FONT_STACK) {
+    context.font = `${weight} ${size}px ${stack}`;
   }
 
   function parseInlineSpans(line) {
@@ -915,39 +916,52 @@
     return `${clean.charAt(0).toUpperCase()} · ${clean.toUpperCase()} DIGEST`;
   }
 
-  function drawDeckRuns(context, runs, startX, y, fontSize, inkColor, hlBg, hlInk, darkCapsule) {
+  function drawDeckRuns(context, runs, startX, y, fontSize, inkColor, hlBg, hlInk, darkCapsule, strokeWidth = 0) {
+    const drawText = (text, tx, ty) => {
+      if (strokeWidth > 0) {
+        context.save();
+        context.lineJoin = 'round';
+        context.miterLimit = 2;
+        context.lineWidth = strokeWidth;
+        context.strokeStyle = context.fillStyle;
+        context.strokeText(text, tx, ty);
+        context.restore();
+      }
+      context.fillText(text, tx, ty);
+    };
+    const padX = strokeWidth > 0 ? 6 : 4;
     let x = startX;
     for (const run of runs) {
       const width = context.measureText(run.text).width;
       if (run.highlight) {
-        if (darkCapsule && x > startX) x += 4;
+        if (darkCapsule && x > startX) x += padX;
         context.fillStyle = hlBg;
         if (darkCapsule) {
           fillRoundedRect(
             context,
-            x - 4,
-            y - 3,
-            width + 8,
-            Math.round(fontSize * 1.16),
+            x - padX,
+            y - (strokeWidth > 0 ? 4 : 3),
+            width + padX * 2,
+            Math.round(fontSize * (strokeWidth > 0 ? 1.18 : 1.16)),
             Math.round(fontSize * 0.22)
           );
           context.fillStyle = hlInk;
         } else {
           fillRoundedRect(
             context,
-            x - 4,
+            x - padX,
             y + Math.round(fontSize * 0.44),
-            width + 8,
+            width + padX * 2,
             Math.round(fontSize * 0.58),
             6
           );
           context.fillStyle = inkColor;
         }
-        context.fillText(run.text, x, y);
-        x += width + (darkCapsule ? 4 : 0);
+        drawText(run.text, x, y);
+        x += width + (darkCapsule ? padX : 0);
       } else {
         context.fillStyle = inkColor;
-        context.fillText(run.text, x, y);
+        drawText(run.text, x, y);
         x += width;
       }
     }
@@ -1333,18 +1347,19 @@
 
     // Large Chinese headline with highlight capsules.
     const maxHeadlineRows = coverImg ? 3 : 4;
-    let headlineSize = coverImg ? 58 : 62;
+    let headlineSize = coverImg ? 62 : 68;
     let headlineRuns = [];
-    for (; headlineSize >= 44; headlineSize -= 4) {
-      setFont(context, headlineSize);
-      headlineRuns = wrapRuns(context, spec.question_zh, innerW, true);
+    for (; headlineSize >= 46; headlineSize -= 4) {
+      setFont(context, headlineSize, '900', COVER_HEADLINE_FONT_STACK);
+      headlineRuns = wrapRuns(context, spec.question_zh, innerW - 16, true);
       if (headlineRuns.length <= maxHeadlineRows) break;
     }
     const headlineLineH = Math.round(headlineSize * 1.38);
-    let y = 186;
-    setFont(context, headlineSize);
+    const headlineStroke = Math.max(2.4, Number((headlineSize * 0.042).toFixed(1)));
+    let y = 182;
+    setFont(context, headlineSize, '900', COVER_HEADLINE_FONT_STACK);
     for (const runs of headlineRuns.slice(0, maxHeadlineRows)) {
-      drawDeckRuns(context, runs, margin, y, headlineSize, preset.coverInk, preset.coverHlBg, preset.coverHlInk, preset.coverDarkHl);
+      drawDeckRuns(context, runs, margin, y, headlineSize, preset.coverInk, preset.coverHlBg, preset.coverHlInk, preset.coverDarkHl, headlineStroke);
       y += headlineLineH;
     }
 
@@ -1565,7 +1580,10 @@
       for (const item of answer.vocab || []) textPieces.push(item.phrase, item.meaning);
     }
     const fontSample = Array.from(new Set(Array.from(textPieces.filter(Boolean).join('')))).join('');
-    await document.fonts.load('42px "Quora CJK"', fontSample);
+    await Promise.all([
+      document.fonts.load('42px "Quora CJK"', fontSample),
+      document.fonts.load('900 68px "Quora CJK Heavy"', fontSample).catch(() => []),
+    ]);
     onProgress(5);
 
     const [coverImg, answerImgs] = await Promise.all([

@@ -5,3 +5,10 @@
   font-style: normal;
   font-display: swap;
 }
+@font-face {
+  font-family: "Quora CJK Heavy";
+  src: local("Noto Sans CJK SC Black"), local("Noto Sans CJK SC Heavy"), local("Source Han Sans SC Heavy"), local("Noto Sans CJK SC Bold"), local("Source Han Sans SC Bold"), local("PingFang SC Semibold"), local("Microsoft YaHei Bold");
+  font-weight: 700 900;
+  font-style: normal;
+  font-display: swap;
+}
